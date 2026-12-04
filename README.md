@@ -26,4 +26,4 @@ BlueHwk is a PowerShell toolkit for investigating potentially suspicious activit
 
 ## In Progress
 
-BlueHwk is being expanded to download third-party tools on demand for deeper investigation, malware removal, and other security-focused tasks. Network isolation is also in development, with an exception intended to preserve a direct tunnel to a designated second PC while blocking other network traffic.
+BlueHwk is being expanded to download third-party tools for further investigation, malware removal, and other security-focused tasks. Network isolation is also in development, with an exception intended to preserve a direct tunnel to a designated second PC while blocking other network traffic.
