@@ -1,6 +1,9 @@
-# DFIR-StartupScan.ps1
+# REGISTRY STARTUP PERSISTENCE SCAN
+
+# Export the scan results to a CSV file at this location for later review.
 $OutCsv = "C:\logs.csv"
 
+# Extract the first executable path from a Run-key command line, supporting quoted paths and common path formats.
 function Get-FirstExecutableFromCommand {
   param([string]$commandLine)
   if ([string]::IsNullOrWhiteSpace($commandLine)) { return $null }
@@ -11,6 +14,7 @@ function Get-FirstExecutableFromCommand {
   return $null
 }
 
+# Resolve and hash an executable when possible, while recording a short note for missing files and access errors.
 function Get-Sha256WithNotes {
   param([string]$ExecutablePath)
 
@@ -45,7 +49,7 @@ function Get-Sha256WithNotes {
   try {
     $hashObj = Get-FileHash -LiteralPath $resolved -Algorithm SHA256 -ErrorAction Stop
     $result.Hash = $hashObj.Hash
-    # Hvis den oprindelige Executable var et WindowsApps alias, så markér at vi løste den
+    # Mark when a WindowsApps alias was resolved to a different executable path before hashing.
     if ($ExecutablePath -match '\\WindowsApps\\' -and $resolved -notlike "*\WindowsApps\*") {
       $result.Note = "HashResolvedFromAlias"
     }
@@ -58,6 +62,7 @@ function Get-Sha256WithNotes {
   }
 }
 
+# Registry locations commonly used to start applications automatically for the current user or the whole machine.
 $paths = @(
   "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run",
   "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce",
@@ -69,8 +74,10 @@ $paths = @(
   "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce"
 )
 
+# Collect one structured result row per registry value, including explicit rows for missing or unreadable keys.
 $rows = New-Object System.Collections.Generic.List[object]
 
+# Scan each configured location independently so one inaccessible key does not prevent the remaining checks.
 foreach ($path in $paths) {
   if (-not (Test-Path $path)) {
     $rows.Add([pscustomobject]@{
@@ -101,6 +108,7 @@ foreach ($path in $paths) {
       continue
     }
 
+    # Preserve the registry value name and full command line alongside the extracted path and hash result.
     foreach ($name in $valueNames) {
       $data = [string]$props.$name
       $exe  = Get-FirstExecutableFromCommand -commandLine $data
@@ -127,6 +135,7 @@ foreach ($path in $paths) {
   }
 }
 
+# Write the collected findings to disk, then display the exported data in the console for an immediate review.
 $rows | Export-Csv -Path $OutCsv -NoTypeInformation -Encoding UTF8
 Write-Host "CSV skrevet til $OutCsv"
 
@@ -144,22 +153,22 @@ Get-Content -Path $OutCsv | ForEach-Object { $_ }
 
 <#
 
-## Scheduled tasks
+## Scheduled task and authentication-log collection ideas for a later version
     schtasks /query /fo list /v  >> C:\IR\pers.txt
 
 
 
 wevtutil qe Security /q:"*[System[EventID=4624 or EventID=4625]]" /c:50 /f:text > C:\IR\logon.txt
 
-B. Fjern persistence
+## Persistence locations to consider for future detection coverage
 
-Tjek og rens disse placeringer, både HKCU og HKLM hvor relevant:
+Review these locations for persistence, checking both HKCU and HKLM where relevant:
 
 Run, RunOnce, RunServices, RunServicesOnce
 
-Startup mapper i ProgramData og brugerprofilen
+Startup folders in ProgramData and the user profile
 
-Scheduled Tasks, især under mistænkelige mappenavne
+Scheduled Tasks, especially tasks under suspicious folder names
     
 
 WMI permanent event consumers, root\subscription
