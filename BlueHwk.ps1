@@ -157,8 +157,11 @@ function Invoke-BlueHwkScript {
         $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $SafeTitle, (Get-Date -Format 'HHmmss_fff'))
         $Results | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -Force -ErrorAction Stop
 
-        # Show the same results in the terminal and report the saved CSV location.
-        $Results | Format-Table -AutoSize
+        # Use list formatting for modules with many or long fields so values such as command lines are not truncated.
+        if ($ScriptItem.View -eq 'List') {$Results | Format-List}
+        else {$Results | Format-Table -AutoSize}
+
+        # Show where the complete structured result set was saved for follow-up review.
         Write-Host "Results saved to '$CsvPath'." -ForegroundColor Green
     }
 }

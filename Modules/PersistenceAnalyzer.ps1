@@ -13,6 +13,7 @@
             Path = 'Scripts/Analyze-StartupItems.ps1'
             Function = 'Analyze-StartupItems'
             Dependencies = @('Scripts/VirusTotal.ps1')
+            View = 'List'
         }
         [pscustomobject]@{
             Key = '2'
@@ -22,6 +23,7 @@
             Path = 'Scripts/Analyze-StartupItems.ps1'
             Function = 'Analyze-StartupItems'
             Parameters = @{SkipVirusTotalLookup = $true}
+            View = 'List'
         }
     )
 }

@@ -5,13 +5,13 @@ function Analyze-StartupItems {
         [string]$ApiKey
     )
 
-    # Check that the shared VirusTotal lookup function is available when reputation enrichment is requested.
+    # Confirm that the shared VirusTotal function is available when enrichment is enabled.
     $VirusTotalCommand = Get-Command Start-VirusTotalLookup -CommandType Function -ErrorAction SilentlyContinue
     if (-not $SkipVirusTotalLookup -and -not $VirusTotalCommand) {
         throw 'Start-VirusTotalLookup is unavailable. Load Scripts/VirusTotal.ps1 before running this analysis.'
     }
 
-    # Resolve the API key once so a missing key is reported in the results without stopping startup collection.
+    # Resolve the API key once; a missing key is reported in each affected row without stopping local collection.
     $ResolvedApiKey = $null
     $ApiKeyError = $null
     if (-not $SkipVirusTotalLookup) {
@@ -19,136 +19,127 @@ function Analyze-StartupItems {
         catch {$ApiKeyError = $_.Exception.Message}
     }
 
-    # Collect Windows startup command entries before resolving their executable paths and file hashes.
+    # Collect the original startup overview fields before resolving executable names, paths, and file hashes.
     $StartupItems = @(Get-CimInstance -ClassName Win32_StartupCommand -ErrorAction Stop |
         Select-Object -Property Command, Description, User, Location)
 
-    # Cache reputation results by file hash so repeated startup entries do not repeat the same API request.
+    # Reuse one VirusTotal response for duplicate startup entries that point to the same file hash.
     $VirusTotalCache = @{}
 
-    # Extract the executable path from common quoted, unquoted, local, and UNC startup command formats.
+    # Extract the executable from quoted paths, unquoted paths, UNC paths, and bare executable names.
     function Resolve-ExecutablePathFromCommand {
         param([string]$CommandLine)
 
         if ([string]::IsNullOrWhiteSpace($CommandLine)) {return $null}
 
-        # Try a quoted executable path first, since it can safely contain spaces.
+        # A quoted executable path may contain spaces and should be handled before token-based parsing.
         if ($CommandLine -match '"([^"]+?\.exe)"') {return $Matches[1]}
 
-        # Check whitespace-separated tokens for an unquoted executable path.
+        # Check command tokens for an executable name that may be resolved through PATH later.
         $Tokens = $CommandLine -split '\s+'
         foreach ($Token in $Tokens) {
             $Candidate = $Token.Trim('"')
             if ($Candidate -match '\.exe$') {return $Candidate}
         }
 
-        # Search the full command line for a drive-letter or UNC executable path.
+        # Search the complete command line for an unquoted local or network executable path.
         if ($CommandLine -match '([A-Za-z]:\\[^"\s]+?\.exe)') {return $Matches[1]}
         if ($CommandLine -match '(\\\\[^"\s]+?\\[^"\s]+?\.exe)') {return $Matches[1]}
 
         return $null
     }
 
-    # Build one result row per startup item and enrich only real files with VirusTotal reputation data.
+    # Build one compact object per startup item, keeping the original command and location beside file and VT data.
     $StartupResults = foreach ($StartupItem in $StartupItems) {
         $CommandLine = [string]$StartupItem.Command
-        $ExecutablePath = $null
+        $FileName = $null
+        $FilePath = $null
         $HashValue = $null
-        $HashSource = $null
+        $SHA256 = $null
         $VirusTotalResult = $null
         $VirusTotalError = $null
-        $VirusTotalStatus = if ($SkipVirusTotalLookup) {'Skipped by request'} else {'Not checked'}
 
-        # Resolve environment variables and common quote variations before deciding whether the path is a file.
+        # Expand environment variables and try to resolve the parsed executable to a concrete file path.
         $RawExecutablePath = Resolve-ExecutablePathFromCommand -CommandLine $CommandLine
         if ($RawExecutablePath) {
-            $ExpandedPath = [Environment]::ExpandEnvironmentVariables($RawExecutablePath)
-            $Candidates = @($ExpandedPath, $ExpandedPath.Trim('"').Trim()) | Select-Object -Unique
+            $ExpandedPath = [Environment]::ExpandEnvironmentVariables($RawExecutablePath.Trim().Trim('"'))
+            $FileName = Split-Path -Path $ExpandedPath -Leaf
 
-            foreach ($Candidate in $Candidates) {
-                if (-not (Test-Path -LiteralPath $Candidate -PathType Leaf)) {continue}
-                try {
-                    $ExecutablePath = (Resolve-Path -LiteralPath $Candidate -ErrorAction Stop).ProviderPath
-                    break
-                }
-                catch {
-                    $ExecutablePath = $null
-                }
+            # Resolve paths already present on disk, then fall back to PATH for bare executable names.
+            if (Test-Path -LiteralPath $ExpandedPath -PathType Leaf) {
+                try {$FilePath = (Resolve-Path -LiteralPath $ExpandedPath -ErrorAction Stop).ProviderPath}
+                catch {$FilePath = $ExpandedPath}
+            }
+            elseif ($ExpandedPath -notmatch '[\\/]') {
+                $Application = Get-Command -Name $ExpandedPath -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($Application) {$FilePath = $Application.Source}
             }
         }
 
-        # Hash file contents when the executable exists; otherwise keep the original command-line hash fallback.
-        if ($ExecutablePath) {
+        if ($FilePath -and (Test-Path -LiteralPath $FilePath -PathType Leaf)) {
             try {
-                $HashValue = (Get-FileHash -LiteralPath $ExecutablePath -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
-                $HashSource = 'SHA256'
+                # Preserve the previous HashValue behavior and also expose the file-specific SHA256 used by VirusTotal.
+                $SHA256 = (Get-FileHash -LiteralPath $FilePath -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+                $HashValue = $SHA256
             }
             catch {
                 $VirusTotalError = "File hash failed: $($_.Exception.Message)"
-                $HashSource = 'Unavailable'
             }
         }
-        else {
+        if (-not $HashValue) {
+            # Retain the original command-string hash fallback when no actual file can be resolved or hashed.
             $CommandBytes = [Text.Encoding]::UTF8.GetBytes($CommandLine)
             $Sha256Provider = [Security.Cryptography.SHA256]::Create()
             try {$CommandHashBytes = $Sha256Provider.ComputeHash($CommandBytes)}
             finally {$Sha256Provider.Dispose()}
             $HashValue = ($CommandHashBytes | ForEach-Object {$_.ToString('x2')}) -join ''
-            $HashSource = 'SHA256-String'
         }
 
-        # VirusTotal file lookups are limited to hashes of existing files, never hashes of command-line text.
-        if (-not $SkipVirusTotalLookup -and $HashSource -eq 'SHA256') {
+        # Only send an actual file SHA256 to VirusTotal; never submit a hash made from command-line text.
+        if (-not $SkipVirusTotalLookup -and $SHA256) {
             if ($ApiKeyError) {
                 $VirusTotalError = $ApiKeyError
-                $VirusTotalStatus = 'Unavailable'
             }
             else {
-                if (-not $VirusTotalCache.ContainsKey($HashValue)) {
+                if (-not $VirusTotalCache.ContainsKey($SHA256)) {
                     try {
-                        $VirusTotalCache[$HashValue] = [pscustomobject]@{
-                            Result = Start-VirusTotalLookup -FileHash $HashValue -ApiKey $ResolvedApiKey
+                        $VirusTotalCache[$SHA256] = [pscustomobject]@{
+                            Result = Start-VirusTotalLookup -FileHash $SHA256 -ApiKey $ResolvedApiKey
                             Error = $null
                         }
                     }
                     catch {
-                        $VirusTotalCache[$HashValue] = [pscustomobject]@{
+                        $VirusTotalCache[$SHA256] = [pscustomobject]@{
                             Result = $null
                             Error = $_.Exception.Message
                         }
                     }
                 }
 
-                $CachedLookup = $VirusTotalCache[$HashValue]
+                $CachedLookup = $VirusTotalCache[$SHA256]
                 $VirusTotalResult = $CachedLookup.Result
                 $VirusTotalError = $CachedLookup.Error
-                if ($VirusTotalError) {$VirusTotalStatus = 'Error'}
-                elseif ($VirusTotalResult.KnownToVirusTotal) {$VirusTotalStatus = 'Known'}
-                else {$VirusTotalStatus = 'Unknown'}
             }
         }
-        elseif (-not $SkipVirusTotalLookup -and $HashSource -eq 'SHA256-String') {
-            $VirusTotalStatus = 'Skipped: no executable file was resolved'
-        }
 
-        # Keep the original startup overview fields and append the file identity and VirusTotal result columns.
+        # Return the requested single-item view with concise VirusTotal naming and blank values when not available.
         [PSCustomObject]@{
-            Command             = $StartupItem.Command
-            Description         = $StartupItem.Description
-            User                = $StartupItem.User
-            Location            = $StartupItem.Location
-            ExecutablePath      = $ExecutablePath
-            HashValue           = $HashValue
-            HashSource          = $HashSource
-            VirusTotalStatus    = $VirusTotalStatus
-            KnownToVirusTotal   = $VirusTotalResult.KnownToVirusTotal
-            Harmless            = $VirusTotalResult.Harmless
-            Malicious           = $VirusTotalResult.Malicious
-            Suspicious          = $VirusTotalResult.Suspicious
-            Undetected          = $VirusTotalResult.Undetected
-            Timeout             = $VirusTotalResult.Timeout
-            Permalink           = $VirusTotalResult.Permalink
-            VirusTotalError     = $VirusTotalError
+            Command       = $StartupItem.Command
+            Description   = $StartupItem.Description
+            User          = $StartupItem.User
+            Location      = $StartupItem.Location
+            HashValue     = $HashValue
+            Filename      = $FileName
+            FilePath      = $FilePath
+            SHA256        = $SHA256
+            KnownToVT     = $VirusTotalResult.KnownToVirusTotal
+            Harmless      = $VirusTotalResult.Harmless
+            Malicious     = $VirusTotalResult.Malicious
+            Suspicious    = $VirusTotalResult.Suspicious
+            Undetected    = $VirusTotalResult.Undetected
+            Timeout       = $VirusTotalResult.Timeout
+            Permalink     = $VirusTotalResult.Permalink
+            Source        = if ($VirusTotalError) {"VT-Error: $VirusTotalError"} elseif ($VirusTotalResult) {$VirusTotalResult.Source} else {$null}
         }
     }
 
