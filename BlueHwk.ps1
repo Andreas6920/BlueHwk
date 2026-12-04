@@ -113,18 +113,35 @@ function Invoke-BlueHwkScript {
         }
     }
 
+    # Apply module-supplied parameters after interactive inputs so one script can be reused by different menu actions.
+    if ($ScriptItem.Parameters) {
+        foreach ($ParameterName in $ScriptItem.Parameters.Keys) {
+            $BoundParameters[$ParameterName] = $ScriptItem.Parameters[$ParameterName]
+        }
+    }
+
+    # Load declared function-library dependencies before the selected script in the same child scope.
+    $DependencySources = foreach ($DependencyPath in @($ScriptItem.Dependencies)) {
+        if (-not [string]::IsNullOrWhiteSpace($DependencyPath)) {
+            Get-BlueHwkRemoteScript -Path $DependencyPath
+        }
+    }
+
     # Retrieve the original copied script without modifying or rewriting its source text.
     $ScriptCode = Get-BlueHwkRemoteScript -Path $ScriptItem.Path
 
     # A child scriptblock scope keeps each copied script's function definitions isolated from other menu actions.
     $ScriptRunner = {
-        param($SourceCode, $FunctionName, $Parameters)
+        param($SourceCode, $FunctionName, $Parameters, $DependencyScripts)
+        foreach ($DependencyScript in $DependencyScripts) {
+            . ([scriptblock]::Create([string]$DependencyScript))
+        }
         . ([scriptblock]::Create($SourceCode))
         $Function = Get-Command -Name $FunctionName -CommandType Function -ErrorAction Stop
         & $Function @Parameters
     }
 
-    $Results = @(& $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters)
+    $Results = @(& $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters @($DependencySources))
     if ($Results.Count -gt 0) {
         # Save each tool's structured results in a date-organized folder so the CSV can be reviewed or transferred separately.
         $LogRoot = [Environment]::GetFolderPath('Desktop')

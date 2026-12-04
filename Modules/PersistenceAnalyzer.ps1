@@ -1,11 +1,27 @@
 # PERSISTENCE ANALYZER MODULE
 
-# Run the copied BlueTrace persistence collector without changing its original script contents.
-# The collector returns startup findings and can enrich them with VirusTotal data using its existing behavior.
+# Offer the same startup analysis with or without VirusTotal enrichment, reusing one collector script.
 [pscustomobject]@{
     Title = 'Persistence analyzer'
-    Mode = 'Script'
-    Status = 'Ready'
-    Path = 'Scripts/Get-PersistenceItems.ps1'
-    Function = 'Get-PersistenceItems'
+    Mode = 'Menu'
+    Items = @(
+        [pscustomobject]@{
+            Key = '1'
+            Title = 'Analyze startup items with VirusTotal'
+            Type = 'Script'
+            Status = 'Ready'
+            Path = 'Scripts/Analyze-StartupItems.ps1'
+            Function = 'Analyze-StartupItems'
+            Dependencies = @('Scripts/VirusTotal.ps1')
+        }
+        [pscustomobject]@{
+            Key = '2'
+            Title = 'Analyze startup items without VirusTotal'
+            Type = 'Script'
+            Status = 'Ready'
+            Path = 'Scripts/Analyze-StartupItems.ps1'
+            Function = 'Analyze-StartupItems'
+            Parameters = @{SkipVirusTotalLookup = $true}
+        }
+    )
 }
