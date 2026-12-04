@@ -5,25 +5,21 @@ function Get-PersistenceItems {
     )
 
     
-    # Download and Load VirustTotal Module
-        $VirusTotalModuleUri  = "https://raw.githubusercontent.com/Andreas6920/BlueTrace/refs/heads/main/modules/Start-VirusTotalLookup.ps1"
-        $VirusTotalModulePath = Join-Path $env:ProgramData "BlueTrace\Modules\Start-VirusTotalLookup.ps1"
+    # Load the shared BlueHwk VirusTotal function only when enrichment is enabled.
+    if (-not $SkipVirusTotalLookup) {
+        $VirusTotalScriptUrl = 'https://raw.githubusercontent.com/Andreas6920/BlueHwk/main/Scripts/VirusTotal.ps1'
+        try {
+            $VirusTotalScript = Invoke-RestMethod -Uri $VirusTotalScriptUrl -ErrorAction Stop
+            if ([string]::IsNullOrWhiteSpace($VirusTotalScript)) {throw 'The VirusTotal function library was empty.'}
 
-            # Create subfolder
-                try {
-                    $dir = Split-Path -Parent $VirusTotalModulePath
-                    if (-not (Test-Path $dir)) {
-                        New-Item -ItemType Directory -Path $dir -Force | Out-Null}
-            
-            # Download Module
-                if (-not (Test-Path $VirusTotalModulePath)) {
-                    Invoke-RestMethod -Uri $VirusTotalModuleUri -ErrorAction Stop | Set-Content -Path $VirusTotalModulePath -Encoding UTF8 -Force}
-
-            # Execute moule
-                . $VirusTotalModulePath
-                if (-not (Get-Command Start-VirusTotalLookup -CommandType Function -ErrorAction SilentlyContinue)) {throw "Start-VirusTotalLookup function not found after module import."}}
-
-                catch {throw "Failed to load VirusTotal module: $($_.Exception.Message)"}
+            # Dot-source the function-only library in this function scope so its lookup is available below.
+            . ([scriptblock]::Create([string]$VirusTotalScript))
+            if (-not (Get-Command Start-VirusTotalLookup -CommandType Function -ErrorAction SilentlyContinue)) {
+                throw 'Start-VirusTotalLookup was not found after loading the BlueHwk VirusTotal library.'
+            }
+        }
+        catch {throw "Failed to load the BlueHwk VirusTotal library: $($_.Exception.Message)"}
+    }
 
     # Helpers
     function Resolve-StartupCommandToPath {

@@ -1,12 +1,12 @@
 # FILE ANALYZER MODULE
 
-# Use the unchanged BlueTrace VirusTotal lookup function for a file path or a SHA256 hash.
-# The shared launcher prompts for the target and maps it to the function's Path or FileHash parameter.
+# Use the shared VirusTotal function library for file, IP-address, or domain reputation lookups.
+# The launcher prompts for a file path and passes it to Start-VirusTotalLookup.
 [pscustomobject]@{
     Title = 'File analyzer'
     Mode = 'Script'
     Status = 'Ready'
-    Path = 'Scripts/Start-VirusTotalLookup.ps1'
-    Function = 'Start-VirustotalLookup'
+    Path = 'Scripts/VirusTotal.ps1'
+    Function = 'Start-VirusTotalLookup'
     Prompt = 'VirusTotal'
 }
