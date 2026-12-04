@@ -124,8 +124,26 @@ function Invoke-BlueHwkScript {
         & $Function @Parameters
     }
 
-    $Results = & $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters
-    if ($null -ne $Results) {$Results | Format-Table -AutoSize}
+    $Results = @(& $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters)
+    if ($Results.Count -gt 0) {
+        # Save each tool's structured results in a date-organized folder so the CSV can be reviewed or transferred separately.
+        $LogRoot = [Environment]::GetFolderPath('Desktop')
+        if (-not $LogRoot -or -not (Test-Path -LiteralPath $LogRoot -PathType Container)) {
+            $LogRoot = Join-Path $env:ProgramData 'BlueHwk'
+        }
+
+        $LogDirectory = Join-Path $LogRoot ("BlueHwk_Logs_{0}" -f (Get-Date -Format 'yyyy_MM_dd'))
+        New-Item -Path $LogDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
+
+        # Use the module title and a timestamp in the filename to avoid replacing an earlier result file.
+        $SafeTitle = $ScriptItem.Title -replace '[^A-Za-z0-9_-]', '_'
+        $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $SafeTitle, (Get-Date -Format 'HHmmss_fff'))
+        $Results | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -Force -ErrorAction Stop
+
+        # Show the same results in the terminal and report the saved CSV location.
+        $Results | Format-Table -AutoSize
+        Write-Host "Results saved to '$CsvPath'." -ForegroundColor Green
+    }
 }
 
 # Render a menu and handle its choices; returning from a nested call naturally brings the user back to its parent.
