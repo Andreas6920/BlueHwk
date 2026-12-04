@@ -1,10 +1,10 @@
 <div align="center">
 
+<img src="assets/bluehwk-logo.png" width="500" alt="BlueHwk — Quick Endpoint Investigation Tool" />
+
 # BlueHwk
 
-### Windows incident response, detection, containment, eradication, and recovery
-
-**Version 0.2**
+### Incident response, detection, containment, eradication, and recovery for Windows
 
 <br/>
 
