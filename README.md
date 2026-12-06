@@ -28,7 +28,7 @@ BlueHwk is a PowerShell toolkit for investigating potentially suspicious activit
 
 The Process Analyzer lists running processes or filters for locally detected indicators. It collects process paths, command lines, parent processes, signatures, SHA256 hashes, and established TCP connections where available. Results are saved under the `Process` log folder. Indicators are leads, not proof of malicious activity; inaccessible information, short-lived processes, and PID reuse can limit the results. Command lines and network addresses may contain sensitive information.
 
-The process scan does not perform VirusTotal lookups or upload files. To check a particular SHA256, use the existing File Analyzer. The separate Process Explorer menu option downloads the portable tool from Microsoft Sysinternals, verifies its executable signature, and starts it from a temporary directory. VirusTotal integration in Process Explorer is controlled separately by the user and may transmit information to VirusTotal; review its prompts and terms before enabling it.
+The process scan does not perform VirusTotal lookups or upload files. To check a particular SHA256, use the existing File Analyzer. The separate Process Explorer menu option downloads the portable tool from Microsoft Sysinternals, verifies its executable signature, and starts it from the Desktop. VirusTotal integration in Process Explorer is controlled separately by the user and may transmit information to VirusTotal; review its prompts and terms before enabling it.
 
 ## In Progress
 
