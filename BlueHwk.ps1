@@ -201,6 +201,7 @@ function Invoke-BlueHwkScript {
             }
         }
         elseif ($ScriptItem.View -eq 'List') {$Results | Format-List | Out-Host}
+        elseif ($ScriptItem.DisplayProperties) {$Results | Format-Table -Property $ScriptItem.DisplayProperties -AutoSize | Out-Host}
         else {$Results | Format-Table -AutoSize | Out-Host}
 
         # Report the CSV location only for modules configured to retain investigative results.
