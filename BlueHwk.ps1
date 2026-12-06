@@ -40,6 +40,27 @@ $script:BlueHwkBaseUrl = 'https://raw.githubusercontent.com/Andreas6920/BlueHwk/
     # Cache menu definitions and tools in memory for this session; the same selection will not download twice.
 $script:BlueHwkScriptCache = @{}
 
+# Resolve one dated log directory at startup so the banner and CSV exports always refer to the same location.
+$script:BlueHwkLogRoot = [Environment]::GetFolderPath('Desktop')
+if (-not $script:BlueHwkLogRoot -or -not (Test-Path -LiteralPath $script:BlueHwkLogRoot -PathType Container)) {
+    $script:BlueHwkLogRoot = Join-Path $env:ProgramData 'BlueHwk'
+}
+$script:BlueHwkLogDirectory = Join-Path $script:BlueHwkLogRoot ("BlueHwk_Logs_{0}" -f (Get-Date -Format 'yyyy_MM_dd'))
+
+# Load the ASCII banner locally when running from the repository, or fetch the single asset for irm | iex and UAC launches.
+$BlueHwkLogoPath = if ($PSScriptRoot) {Join-Path $PSScriptRoot 'assets\ascii-bluehwk.txt'} else {$null}
+if ($BlueHwkLogoPath -and (Test-Path -LiteralPath $BlueHwkLogoPath -PathType Leaf)) {
+    $BlueHwkLogo = Get-Content -LiteralPath $BlueHwkLogoPath -Raw
+}
+else {
+    $BlueHwkLogoUrl = "$script:BlueHwkBaseUrl/assets/ascii-bluehwk.txt"
+    try {$BlueHwkLogo = Invoke-RestMethod -Uri $BlueHwkLogoUrl -ErrorAction Stop}
+    catch {
+        Write-Warning "Could not load the BlueHwk ASCII logo: $($_.Exception.Message)"
+        $BlueHwkLogo = $null
+    }
+}
+
 # Retrieve and cache a remote script only after a menu selection requires that file.
 function Get-BlueHwkRemoteScript {
     param(
@@ -63,7 +84,8 @@ function Get-BlueHwkRemoteScript {
 function Invoke-BlueHwkModule {
     param(
         [Parameter(Mandatory)]
-        [pscustomobject]$MenuItem
+        [pscustomobject]$MenuItem,
+        [string]$ParentLogFolder
     )
 
     try {
@@ -71,10 +93,11 @@ function Invoke-BlueHwkModule {
         $ModuleCode = Get-BlueHwkRemoteScript -Path $MenuItem.Path
         $Module = & ([scriptblock]::Create($ModuleCode))
         if (-not $Module.Title -or -not $Module.Mode) {throw "Module '$($MenuItem.Path)' returned an invalid definition."}
+        $LogFolder = if ($Module.LogFolder) {[string]$Module.LogFolder} else {$ParentLogFolder}
 
         switch ($Module.Mode) {
-            'Menu' {Show-BlueHwkMenu -Menu $Module}
-            'Script' {Invoke-BlueHwkScript -ScriptItem $Module}
+            'Menu' {Show-BlueHwkMenu -Menu $Module -LogFolder $LogFolder}
+            'Script' {Invoke-BlueHwkScript -ScriptItem $Module -LogFolder $LogFolder}
             'Planned' {Write-Host "'$($Module.Title)' is planned but not available yet." -ForegroundColor Yellow}
             default {throw "Module '$($MenuItem.Path)' has unsupported mode '$($Module.Mode)'."}
         }
@@ -88,7 +111,8 @@ function Invoke-BlueHwkModule {
 function Invoke-BlueHwkScript {
     param(
         [Parameter(Mandatory)]
-        [pscustomobject]$ScriptItem
+        [pscustomobject]$ScriptItem,
+        [string]$LogFolder
     )
 
     if ($ScriptItem.Status -ne 'Ready') {
@@ -143,26 +167,24 @@ function Invoke-BlueHwkScript {
 
     $Results = @(& $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters @($DependencySources))
     if ($Results.Count -gt 0) {
-        # Save each tool's structured results in a date-organized folder so the CSV can be reviewed or transferred separately.
-        $LogRoot = [Environment]::GetFolderPath('Desktop')
-        if (-not $LogRoot -or -not (Test-Path -LiteralPath $LogRoot -PathType Container)) {
-            $LogRoot = Join-Path $env:ProgramData 'BlueHwk'
+        # Create a category subfolder and CSV only when this investigative module explicitly requests logging.
+        $EffectiveLogFolder = if ($ScriptItem.LogFolder) {[string]$ScriptItem.LogFolder} else {$LogFolder}
+        if ($EffectiveLogFolder) {
+            $LogDirectory = Join-Path $script:BlueHwkLogDirectory $EffectiveLogFolder
+            New-Item -Path $LogDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
+
+            # Use the module title and a timestamp in the filename to avoid replacing an earlier result file.
+            $SafeTitle = $ScriptItem.Title -replace '[^A-Za-z0-9_-]', '_'
+            $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $SafeTitle, (Get-Date -Format 'HHmmss_fff'))
+            $Results | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -Force -ErrorAction Stop
         }
-
-        $LogDirectory = Join-Path $LogRoot ("BlueHwk_Logs_{0}" -f (Get-Date -Format 'yyyy_MM_dd'))
-        New-Item -Path $LogDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
-
-        # Use the module title and a timestamp in the filename to avoid replacing an earlier result file.
-        $SafeTitle = $ScriptItem.Title -replace '[^A-Za-z0-9_-]', '_'
-        $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $SafeTitle, (Get-Date -Format 'HHmmss_fff'))
-        $Results | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -Force -ErrorAction Stop
 
         # Use list formatting for modules with many or long fields so values such as command lines are not truncated.
         if ($ScriptItem.View -eq 'List') {$Results | Format-List}
         else {$Results | Format-Table -AutoSize}
 
-        # Show where the complete structured result set was saved for follow-up review.
-        Write-Host "Results saved to '$CsvPath'." -ForegroundColor Green
+        # Report the CSV location only for modules configured to retain investigative results.
+        if ($EffectiveLogFolder) {Write-Host "Results saved to '$CsvPath'." -ForegroundColor Green}
     }
 }
 
@@ -172,31 +194,43 @@ function Show-BlueHwkMenu {
     param (
         [Parameter(Mandatory)]
         [pscustomobject]$Menu,
-        [switch]$IsMainMenu
+        [switch]$IsMainMenu,
+        [string]$LogFolder
     )
 
     # Re-display the current menu after each action until the user chooses Back or Exit.
     while ($true) {
         Clear-Host
-        Write-Host "BlueHwk | $($Menu.Title)" -ForegroundColor Cyan
-        Write-Host ''
+        if ($IsMainMenu -and $Menu.Banner) {
+            # Start with exactly one blank line, then show the unindented ASCII logo in cyan.
+            Write-Host ''
+            Write-Host $Menu.Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
+            Write-Host ''
+            Write-Host "Version 0.2 | Logs: $script:BlueHwkLogDirectory"
+            Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
+            Write-Host ''
+        }
+        else {
+            Write-Host "BlueHwk | $($Menu.Title)" -ForegroundColor Cyan
+            Write-Host ''
+        }
 
         $CurrentSection = $null
         foreach ($Item in $Menu.Items) {
             if ($Item.Section -and $Item.Section -ne $CurrentSection) {
-                Write-Host "`n`t$($Item.Section)" -ForegroundColor Cyan
+                Write-Host "    $($Item.Section)" -ForegroundColor Cyan
                 $CurrentSection = $Item.Section
             }
 
             $Label = if ($Item.Status -eq 'Planned') {"$($Item.Title) (planned)"} else {$Item.Title}
-            Write-Host "  [$($Item.Key)] $Label"
+            Write-Host "      [$($Item.Key)] $Label"
         }
 
         if ($IsMainMenu) {
-            Write-Host '  [0] Exit'
+            Write-Host '      [0] Exit'
         }
         else {
-            Write-Host '  [0] Back to main menu'
+            Write-Host '      [0] Back to main menu'
         }
 
         Write-Host ''
@@ -214,11 +248,11 @@ function Show-BlueHwkMenu {
         # Main-menu items load modules; module menus can load another module or execute one script.
         switch ($SelectedItem.Type) {
             'Module' {
-                Invoke-BlueHwkModule -MenuItem $SelectedItem
+                Invoke-BlueHwkModule -MenuItem $SelectedItem -ParentLogFolder $LogFolder
                 [void](Read-Host 'Press Enter to return to this menu')
             }
             'Script' {
-                try {Invoke-BlueHwkScript -ScriptItem $SelectedItem}
+                try {Invoke-BlueHwkScript -ScriptItem $SelectedItem -LogFolder $LogFolder}
                 catch {Write-Host "Could not run '$($SelectedItem.Title)': $($_.Exception.Message)" -ForegroundColor Red}
                 [void](Read-Host 'Press Enter to return to this menu')
             }
@@ -233,6 +267,7 @@ function Show-BlueHwkMenu {
 # Keep the first screen in the small entry script; each selected menu item has its own lazily loaded module.
 $MainMenu = [pscustomobject]@{
     Title = 'Main menu'
+    Banner = $BlueHwkLogo
     Items = @(
         [pscustomobject]@{Key = '1'; Title = 'Network analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/NetworkAnalyzer.ps1'}
         [pscustomobject]@{Key = '2'; Title = 'Process analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/ProcessAnalyzer.ps1'}

@@ -4,4 +4,5 @@
 [pscustomobject]@{
     Title = 'Event analyzer'
     Mode = 'Planned'
+    LogFolder = 'Event'
 }

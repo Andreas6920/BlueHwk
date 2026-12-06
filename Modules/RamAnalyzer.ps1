@@ -4,4 +4,5 @@
 [pscustomobject]@{
     Title = 'RAM analyzer'
     Mode = 'Planned'
+    LogFolder = 'RAM'
 }

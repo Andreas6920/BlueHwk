@@ -5,6 +5,7 @@
 [pscustomobject]@{
     Title = 'Network analyzer'
     Mode = 'Menu'
+    LogFolder = 'Network'
     Items = @(
         [pscustomobject]@{Key = '1'; Title = 'Network interfaces'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-HostNetInterfaces.ps1'; Function = 'Get-HostNetInterfaces'}
         [pscustomobject]@{Key = '2'; Title = 'Established TCP connections'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-NetStatInfo.ps1'; Function = 'Get-NetStatInfo'}

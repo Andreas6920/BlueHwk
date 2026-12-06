@@ -5,4 +5,5 @@
 [pscustomobject]@{
     Title = 'Process analyzer'
     Mode = 'Planned'
+    LogFolder = 'Process'
 }

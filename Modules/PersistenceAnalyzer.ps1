@@ -4,6 +4,7 @@
 [pscustomobject]@{
     Title = 'Persistence analyzer'
     Mode = 'Menu'
+    LogFolder = 'Persistance'
     Items = @(
         [pscustomobject]@{
             Key = '1'

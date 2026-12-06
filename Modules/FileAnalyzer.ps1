@@ -5,6 +5,7 @@
 [pscustomobject]@{
     Title = 'File analyzer'
     Mode = 'Script'
+    LogFolder = 'File'
     Status = 'Ready'
     Path = 'Scripts/VirusTotal.ps1'
     Function = 'Start-VirusTotalLookup'

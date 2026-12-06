@@ -27,9 +27,9 @@ function Get-NetStatInfo {
         [switch]$SkipAbuseIPDBLookup
     )
 
-    # Load Start-AbuseIPDBLookup from GitHub (always attempt)
-    $LookupUri  = "https://raw.githubusercontent.com/Andreas6920/BlueTrace/main/modules/Start-AbuseIPDBLookup.ps1"
-    $LookupPath = Join-Path $env:ProgramData "BlueTrace\Modules\Start-AbuseIPDBLookup.ps1"
+    # Load the shared AbuseIPDB lookup function from BlueHwk and cache it in the BlueHwk data folder.
+    $LookupUri  = 'https://raw.githubusercontent.com/Andreas6920/BlueHwk/main/Scripts/Start-AbuseIPDBLookup.ps1'
+    $LookupPath = Join-Path $env:ProgramData 'BlueHwk\Modules\Start-AbuseIPDBLookup.ps1'
 
     $LookupAvailable = $false
     try {
