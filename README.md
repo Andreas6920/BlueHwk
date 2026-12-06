@@ -30,6 +30,14 @@ Network Analyzer shows network interfaces, established TCP connections, the DNS 
 
 The established TCP connections menu option performs no AbuseIPDB lookups. A separate option checks unique public remote IP addresses through AbuseIPDB; private, loopback, and other special-purpose addresses are excluded. Results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names.
 
+Network response tools can block or unblock individual IP addresses and create or remove Internet isolation rules. Address input accepts a single IP, a comma-separated list, or a CSV/TXT file containing IPs separated by commas or newlines; a single-column CSV may optionally start with `IPAddress`. Blocking uses confirmed inbound and outbound Windows Firewall rules owned by BlueHwk and requires enabled firewall profiles that permit local rules. Restoring removes only the corresponding BlueHwk rules, not other firewall policies.
+
+Internet isolation uses the Windows Firewall `Internet` address keyword. It can interrupt remote access and is not guaranteed to block traffic through local proxies, VPNs, or other bypasses; independently verify containment. Keep the BlueHwk session open to use its restore action. If the session is lost and the remote launcher is unavailable, an administrator can remove only the isolation rules locally:
+
+```powershell
+Get-NetFirewallRule -PolicyStore PersistentStore -Name 'BlueHwk-NetworkResponse-Internet-Inbound','BlueHwk-NetworkResponse-Internet-Outbound' | Where-Object {$_.Group -eq 'BlueHwk Network Response'} | Remove-NetFirewallRule
+```
+
 ## Process Analyzer
 
 The Process Analyzer lists running processes or filters for locally detected indicators. It collects process paths, command lines, parent processes, signatures, SHA256 hashes, and established TCP connections where available. Results are saved under the `Process` log folder. Indicators are leads, not proof of malicious activity; inaccessible information, short-lived processes, and PID reuse can limit the results. Command lines and network addresses may contain sensitive information.
@@ -38,4 +46,4 @@ The process scan does not perform VirusTotal lookups or upload files. To check a
 
 ## In Progress
 
-BlueHwk is being expanded to download third-party tools for further investigation, malware removal, and other security-focused tasks. Network isolation is also in development, with an exception intended to preserve a direct tunnel to a designated second PC while blocking other network traffic.
+BlueHwk is being expanded to download third-party tools for further investigation, malware removal, and other security-focused tasks. Full network containment with an exception for a direct tunnel to a designated second PC remains in development.

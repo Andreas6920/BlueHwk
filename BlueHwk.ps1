@@ -126,6 +126,9 @@ function Invoke-BlueHwkScript {
         'IpAddress' {
             $BoundParameters.IpAddress = Read-Host 'Enter one IP address or a comma-separated list of IP addresses'
         }
+        'NetworkIPAddress' {
+            $BoundParameters.IPAddress = Read-Host 'Enter IP address(es) or a path to a CSV or TXT file'
+        }
         'VirusTotal' {
             $Target = Read-Host 'Enter a file path or a 64-character SHA256 hash'
             if ($Target -match '^[A-Fa-f0-9]{64}$') {
@@ -264,6 +267,7 @@ function Show-BlueHwkMenu {
         $CurrentSection = $null
         foreach ($Item in $Menu.Items) {
             if ($Item.Section -and $Item.Section -ne $CurrentSection) {
+                if ($IsMainMenu -and $CurrentSection) {Write-Host ''}
                 Write-Host "    $($Item.Section)" -ForegroundColor Cyan
                 $CurrentSection = $Item.Section
             }
@@ -272,13 +276,9 @@ function Show-BlueHwkMenu {
             Write-Host "      [$($Item.Key)] $Label"
         }
 
-        if ($IsMainMenu) {
-            Write-Host '      [0] Exit'
-        }
-        else {
-            Write-Host ''
-            Write-Host '      [0] Go back to main menu'
-        }
+        Write-Host ''
+        if ($IsMainMenu) {Write-Host '      [0] Exit' -ForegroundColor Yellow}
+        else {Write-Host '      [0] Go back to main menu' -ForegroundColor Yellow}
 
         Write-Host ''
         $Selection = Read-Host 'Select an option'

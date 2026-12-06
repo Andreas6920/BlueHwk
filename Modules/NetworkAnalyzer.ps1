@@ -8,11 +8,15 @@ $ConnectionColumns = @('DestinationIP', 'DestinationPort', 'State', 'PID', 'Proc
     Mode = 'Menu'
     LogFolder = 'Network'
     Items = @(
-        [pscustomobject]@{Key = '1'; Title = 'Network interfaces'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-HostNetInterfaces.ps1'; Function = 'Get-HostNetInterfaces'}
+        [pscustomobject]@{Key = '1'; Title = 'Network interfaces'; Type = 'Script'; Section = 'Investigate'; Status = 'Ready'; Path = 'Scripts/Get-HostNetInterfaces.ps1'; Function = 'Get-HostNetInterfaces'}
         [pscustomobject]@{Key = '2'; Title = 'Established TCP connections'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-NetStatInfo.ps1'; Function = 'Get-NetStatInfo'; Parameters = @{SkipAbuseIPDBLookup = $true}; DisplayProperties = $ConnectionColumns}
         [pscustomobject]@{Key = '3'; Title = 'Established TCP connections with AbuseIPDB'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-NetStatInfo.ps1'; Function = 'Get-NetStatInfo'; Dependencies = @('Scripts/Start-AbuseIPDBLookup.ps1'); DisplayProperties = $ConnectionColumns}
-        [pscustomobject]@{Key = '4'; Title = 'AbuseIPDB IP lookup'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-AbuseIPDBLookup.ps1'; Function = 'Start-AbuseIPDBLookup'; Prompt = 'IpAddress'}
-        [pscustomobject]@{Key = '5'; Title = 'DNS cache'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-BlueHwkDnsCache.ps1'; Function = 'Get-BlueHwkDnsCache'; View = 'List'}
-        [pscustomobject]@{Key = '6'; Title = 'Listening TCP ports and UDP endpoints'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-BlueHwkListeningPorts.ps1'; Function = 'Get-BlueHwkListeningPorts'; View = 'List'}
+        [pscustomobject]@{Key = '4'; Title = 'DNS cache'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-BlueHwkDnsCache.ps1'; Function = 'Get-BlueHwkDnsCache'; View = 'List'}
+        [pscustomobject]@{Key = '5'; Title = 'Listening TCP ports and UDP endpoints'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-BlueHwkListeningPorts.ps1'; Function = 'Get-BlueHwkListeningPorts'; View = 'List'}
+        [pscustomobject]@{Key = '6'; Title = 'AbuseIPDB IP lookup'; Type = 'Script'; Section = 'Tools'; Status = 'Ready'; Path = 'Scripts/Start-AbuseIPDBLookup.ps1'; Function = 'Start-AbuseIPDBLookup'; Prompt = 'IpAddress'}
+        [pscustomobject]@{Key = '7'; Title = 'Block an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Stop-NetworkConnection'; Prompt = 'NetworkIPAddress'}
+        [pscustomobject]@{Key = '8'; Title = 'Isolate This PC From the Internet'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Stop-NetworkConnection'; Parameters = @{All = $true}}
+        [pscustomobject]@{Key = '9'; Title = 'Unblock an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Start-NetworkConnection'; Prompt = 'NetworkIPAddress'}
+        [pscustomobject]@{Key = '10'; Title = 'Restore Internet access'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Start-NetworkConnection'; Parameters = @{All = $true}}
     )
 }
