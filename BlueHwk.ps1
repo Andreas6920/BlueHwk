@@ -180,8 +180,9 @@ function Invoke-BlueHwkScript {
         }
 
         # Use list formatting for modules with many or long fields so values such as command lines are not truncated.
-        if ($ScriptItem.View -eq 'List') {$Results | Format-List}
-        else {$Results | Format-Table -AutoSize}
+        # Send formatted rows directly to the host so a parent module's navigation-result assignment cannot swallow them.
+        if ($ScriptItem.View -eq 'List') {$Results | Format-List | Out-Host}
+        else {$Results | Format-Table -AutoSize | Out-Host}
 
         # Report the CSV location only for modules configured to retain investigative results.
         if ($EffectiveLogFolder) {Write-Host "Results saved to '$CsvPath'." -ForegroundColor Green}
