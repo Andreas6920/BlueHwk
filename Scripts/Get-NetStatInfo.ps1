@@ -1,11 +1,10 @@
 function Get-NetStatInfo {
     <#
     .SYNOPSIS
-        Lists established external TCP connections and optionally enriches remote IPs with AbuseIPDB data.
+        Lists established TCP connections and optionally enriches public remote IPs with AbuseIPDB data.
 
     .DESCRIPTION
-        Returns clean objects suitable for CSV export.
-        Downloads and dot-sources Start-AbuseIPDBLookup from GitHub before enrichment.
+        Returns structured objects suitable for CSV export. Load Start-AbuseIPDBLookup before enabling enrichment.
 
     .PARAMETER MaxAgeInDays
         How far back AbuseIPDB should look.
@@ -17,89 +16,102 @@ function Get-NetStatInfo {
         Skip enrichment calls to AbuseIPDB.
 
     .EXAMPLE
-        Get-NetStatInfo | Export-Csv -Path C:\net.csv -NoTypeInformation -Encoding UTF8 -Force
+        Get-NetStatInfo -SkipAbuseIPDBLookup | Export-Csv -Path C:\net.csv -NoTypeInformation -Encoding UTF8 -Force
     #>
 
-        [CmdletBinding()]
+    [CmdletBinding()]
     param(
         [int]$MaxAgeInDays = 90,
         [int]$TimeoutSec = 10,
         [switch]$SkipAbuseIPDBLookup
     )
 
-    # Load the shared AbuseIPDB lookup function from BlueHwk and cache it in the BlueHwk data folder.
-    $LookupUri  = 'https://raw.githubusercontent.com/Andreas6920/BlueHwk/main/Scripts/Start-AbuseIPDBLookup.ps1'
-    $LookupPath = Join-Path $env:ProgramData 'BlueHwk\Modules\Start-AbuseIPDBLookup.ps1'
 
-    $LookupAvailable = $false
-    try {
-        $dir = Split-Path -Parent $LookupPath
-        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
 
-        if (-not (Test-Path $LookupPath)) {
-            Invoke-RestMethod -Uri $LookupUri -ErrorAction Stop |
-                Set-Content -Path $LookupPath -Encoding UTF8 -Force
+
+
+
+
+        function Get-AddressScope {
+            param([string]$Address)
+
+            $Parsed = $null
+            if (-not [Net.IPAddress]::TryParse($Address, [ref]$Parsed)) {return 'Unknown'}
+            if ($Parsed.IsIPv4MappedToIPv6) {$Parsed = $Parsed.MapToIPv4()}
+            if ([Net.IPAddress]::IsLoopback($Parsed)) {return 'Loopback'}
+            $Bytes = $Parsed.GetAddressBytes()
+
+            if ($Parsed.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork) {
+                if ($Bytes[0] -eq 10 -or ($Bytes[0] -eq 172 -and $Bytes[1] -ge 16 -and $Bytes[1] -le 31) -or ($Bytes[0] -eq 192 -and $Bytes[1] -eq 168)) {return 'Private'}
+                if ($Bytes[0] -eq 0 -or $Bytes[0] -ge 224 -or ($Bytes[0] -eq 100 -and $Bytes[1] -ge 64 -and $Bytes[1] -le 127) -or ($Bytes[0] -eq 169 -and $Bytes[1] -eq 254) -or ($Bytes[0] -eq 192 -and $Bytes[1] -eq 0 -and $Bytes[2] -in @(0, 2)) -or ($Bytes[0] -eq 192 -and $Bytes[1] -eq 88 -and $Bytes[2] -eq 99) -or ($Bytes[0] -eq 198 -and $Bytes[1] -in @(18, 19)) -or ($Bytes[0] -eq 198 -and $Bytes[1] -eq 51 -and $Bytes[2] -eq 100) -or ($Bytes[0] -eq 203 -and $Bytes[1] -eq 0 -and $Bytes[2] -eq 113)) {return 'Special'}
+                return 'Public'
+            }
+
+            if (($Bytes[0] -band 0xFE) -eq 0xFC) {return 'Private'}
+            if (($Bytes[0] -band 0xE0) -ne 0x20 -or ($Bytes[0] -eq 0x20 -and $Bytes[1] -eq 0x01 -and (($Bytes[2] -band 0xFE) -eq 0 -or ($Bytes[2] -eq 0x0D -and $Bytes[3] -eq 0xB8))) -or ($Bytes[0] -eq 0x20 -and $Bytes[1] -eq 0x02) -or ($Bytes[0] -eq 0x3F -and $Bytes[1] -eq 0xFF -and ($Bytes[2] -band 0xF0) -eq 0)) {return 'Special'}
+            return 'Public'
         }
-
-        . $LookupPath
-
-        if (Get-Command Start-AbuseIPDBLookup -CommandType Function -ErrorAction SilentlyContinue) {
-            $LookupAvailable = $true
-        }
-    }
-    catch {
-        $LookupAvailable = $false
-    }
-
-    # Online check
-    $ThisMachineIsOnline = $false
-    try {
-        $ThisMachineIsOnline = Test-Connection -ComputerName 1.1.1.1 -Count 1 -Quiet -ErrorAction Stop
-    } catch {
-        $ThisMachineIsOnline = $false
-    }
 
     # Collect connections
-    $connections = Get-NetTCPConnection -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.State -eq "Established" -and
-            $_.RemoteAddress -and
-            $_.RemoteAddress -notmatch '^(::|::1|0\.0\.0\.0|127\.0\.0\.1)$'
+    $Connections = @(Get-NetTCPConnection -ErrorAction Stop | Where-Object {$_.State -eq 'Established'})
+    $Processes = @{}
+    try {
+        foreach ($Process in @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop)) {
+            $Processes[[int]$Process.ProcessId] = $Process
         }
-
-    if (-not $connections) { return }
+    }
+    catch {Write-Warning "Process details are unavailable: $($_.Exception.Message)"}
 
     # AbuseIPDB cache (per unique IP)
     $AbuseCache = @{}
+    $LookupAvailable = -not $SkipAbuseIPDBLookup -and [bool](Get-Command Start-AbuseIPDBLookup -CommandType Function -ErrorAction SilentlyContinue)
 
-    $results = foreach ($conn in $connections) {
-
-        $proc = Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue
-        $remoteIp = [string]$conn.RemoteAddress
-
-        $abuse = $null
-        if (-not $SkipAbuseIPDBLookup -and $ThisMachineIsOnline -and $LookupAvailable) {
-            if (-not $AbuseCache.ContainsKey($remoteIp)) {
-                $AbuseCache[$remoteIp] = Start-AbuseIPDBLookup -IpAddress $remoteIp -MaxAgeInDays $MaxAgeInDays -TimeoutSec $TimeoutSec
-            }
-            $abuse = $AbuseCache[$remoteIp]
+    $Results = foreach ($Connection in $Connections) {
+        $RemoteIP = [string]$Connection.RemoteAddress
+        $AddressScope = Get-AddressScope -Address $RemoteIP
+        $Process = $Processes[[int]$Connection.OwningProcess]
+        $ProcessName = if ($Process) {[IO.Path]::GetFileNameWithoutExtension([string]$Process.Name)} else {$null}
+        if (-not $ProcessName) {
+            $FallbackProcess = Get-Process -Id $Connection.OwningProcess -ErrorAction SilentlyContinue
+            if ($FallbackProcess) {$ProcessName = $FallbackProcess.ProcessName}
         }
 
-        [PSCustomObject]@{
-            DestinationIP   = $remoteIp
-            DestinationPort = $conn.RemotePort
-            State           = $conn.State
-            PID             = $conn.OwningProcess
-            ProcessName     = if ($proc) { $proc.ProcessName } else { "N/A" }
+        $Abuse = $null
+        $LookupStatus = if ($SkipAbuseIPDBLookup) {'Disabled'} elseif ($AddressScope -ne 'Public') {'SkippedNonPublic'} elseif (-not $LookupAvailable) {'Unavailable'} else {'Pending'}
+        if ($LookupStatus -eq 'Pending') {
+            if (-not $AbuseCache.ContainsKey($RemoteIP)) {
+                try {
+                    $LookupResult = Start-AbuseIPDBLookup -IpAddress $RemoteIP -MaxAgeInDays $MaxAgeInDays -TimeoutSec $TimeoutSec -ErrorAction Stop
+                    if (-not $LookupResult) {throw 'The lookup returned no result.'}
+                    $AbuseCache[$RemoteIP] = $LookupResult
+                }
+                catch {$AbuseCache[$RemoteIP] = [pscustomobject]@{Error = $_.Exception.Message}}
+            }
+            $Abuse = $AbuseCache[$RemoteIP]
+            $LookupStatus = if ($Abuse.Error) {'Failed'} else {'Complete'}
+        }
 
-            Domain          = $abuse.Domain
-            ISP             = $abuse.ISP
-            Country         = $abuse.Country
-            AbusedReports   = $abuse.TotalReports
-            ConfidenceScore = $abuse.AbuseScore
-            LastReportedAt  = $abuse.LastReportedAt
-            AbuseLookupErr  = $abuse.Error
+        [pscustomobject]@{
+            LocalAddress = $Connection.LocalAddress
+            LocalPort = $Connection.LocalPort
+            DestinationIP = $RemoteIP
+            DestinationPort = $Connection.RemotePort
+            AddressScope = $AddressScope
+            State = $Connection.State
+            PID = $Connection.OwningProcess
+            ProcessName = $ProcessName
+            FilePath = if ($Process) {$Process.ExecutablePath} else {$null}
+            CommandLine = if ($Process) {$Process.CommandLine} else {$null}
+            Domain = $Abuse.Domain
+            ISP = $Abuse.ISP
+            Country = $Abuse.Country
+            AbusedReports = $Abuse.TotalReports
+            ConfidenceScore = $Abuse.AbuseScore
+            LastReportedAt = $Abuse.LastReportedAt
+            AbuseLookupStatus = $LookupStatus
+            AbuseLookupErr = $Abuse.Error
         }
     }
 
-    $results | Sort-Object ISP, Domain, DestinationIP, DestinationPort}
+    $Results | Sort-Object ISP, Domain, DestinationIP, DestinationPort
+}

@@ -15,6 +15,8 @@
             Function = 'Analyze-StartupItems'
             Dependencies = @('Scripts/VirusTotal.ps1')
             View = 'List'
+            HighlightFalseProperty = 'KnownToVT'
+            HighlightAboveOneProperties = @('Malicious', 'Suspicious')
         }
         [pscustomobject]@{
             Key = '2'

@@ -181,7 +181,26 @@ function Invoke-BlueHwkScript {
 
         # Use list formatting for modules with many or long fields so values such as command lines are not truncated.
         # Send formatted rows directly to the host so a parent module's navigation-result assignment cannot swallow them.
-        if ($ScriptItem.View -eq 'List') {$Results | Format-List | Out-Host}
+        if ($ScriptItem.View -eq 'List' -and ($ScriptItem.HighlightFalseProperty -or $ScriptItem.HighlightAboveOneProperties)) {
+            foreach ($Result in $Results) {
+                $HighlightColor = $null
+                foreach ($Property in @($ScriptItem.HighlightAboveOneProperties)) {
+                    if (-not $Property) {continue}
+                    $Count = 0
+                    if ([int]::TryParse([string]($Result.$Property), [ref]$Count) -and $Count -gt 1) {
+                        $HighlightColor = 'Red'
+                        break
+                    }
+                }
+                if (-not $HighlightColor -and $ScriptItem.HighlightFalseProperty) {
+                    $Value = $Result.($ScriptItem.HighlightFalseProperty)
+                    if ($Value -is [bool] -and -not $Value) {$HighlightColor = 'Yellow'}
+                }
+                if ($HighlightColor) {Write-Host ($Result | Format-List | Out-String) -ForegroundColor $HighlightColor}
+                else {$Result | Format-List | Out-Host}
+            }
+        }
+        elseif ($ScriptItem.View -eq 'List') {$Results | Format-List | Out-Host}
         else {$Results | Format-Table -AutoSize | Out-Host}
 
         # Report the CSV location only for modules configured to retain investigative results.

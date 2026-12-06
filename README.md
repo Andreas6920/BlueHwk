@@ -24,6 +24,12 @@ irm https://raw.githubusercontent.com/Andreas6920/BlueHwk/main/BlueHwk.ps1 | iex
 
 BlueHwk is a PowerShell toolkit for investigating potentially suspicious activity on Windows endpoints. With a single-line PowerShell command, you can launch BlueHwk and access tools to review active network connections, inspect startup persistence, and assess file reputation. Results are displayed directly in the terminal and collected in easy-to-read CSV files in a dated folder on your Desktop, ready to transfer to another computer for further investigation.
 
+## Network Analyzer
+
+Network Analyzer shows network interfaces, established TCP connections, the DNS client cache, TCP listening ports, and UDP-bound endpoints. Connections and endpoints include process information when available. These are snapshots; DNS cache entries cannot reliably identify the process that requested them, and process IDs can be reused.
+
+The established TCP connections menu option performs no AbuseIPDB lookups. A separate option checks unique public remote IP addresses through AbuseIPDB; private, loopback, and other special-purpose addresses are excluded. Results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names.
+
 ## Process Analyzer
 
 The Process Analyzer lists running processes or filters for locally detected indicators. It collects process paths, command lines, parent processes, signatures, SHA256 hashes, and established TCP connections where available. Results are saved under the `Process` log folder. Indicators are leads, not proof of malicious activity; inaccessible information, short-lived processes, and PID reuse can limit the results. Command lines and network addresses may contain sensitive information.
