@@ -11,8 +11,8 @@
             Title = 'Analyze startup items with VirusTotal'
             Type = 'Script'
             Status = 'Ready'
-            Path = 'Scripts/Analyze-StartupItems.ps1'
-            Function = 'Analyze-StartupItems'
+            Path = 'Scripts/Get-StartUpItems.ps1'
+            Function = 'Get-StartUpItems'
             Dependencies = @('Scripts/VirusTotal.ps1')
             View = 'List'
             HighlightFalseProperty = 'KnownToVT'
@@ -23,8 +23,8 @@
             Title = 'Analyze startup items without VirusTotal'
             Type = 'Script'
             Status = 'Ready'
-            Path = 'Scripts/Analyze-StartupItems.ps1'
-            Function = 'Analyze-StartupItems'
+            Path = 'Scripts/Get-StartUpItems.ps1'
+            Function = 'Get-StartUpItems'
             Parameters = @{SkipVirusTotalLookup = $true}
             View = 'List'
         }

@@ -26,9 +26,11 @@ BlueHwk is a PowerShell toolkit for investigating potentially suspicious activit
 
 ## Network Analyzer
 
-Network Analyzer shows network interfaces, established TCP connections, the DNS client cache, TCP listening ports, and UDP-bound endpoints. Connections and endpoints include process information when available. These are snapshots; DNS cache entries cannot reliably identify the process that requested them, and process IDs can be reused.
+Network Analyzer shows network interfaces, established TCP connections, and the DNS client cache. Connections include process information when available. These are snapshots; DNS cache entries cannot reliably identify the process that requested them, and process IDs can be reused.
 
-The established TCP connections menu option performs no AbuseIPDB lookups. A separate option checks unique public remote IP addresses through AbuseIPDB; private, loopback, and other special-purpose addresses are excluded. Results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names.
+Firewall rule review collects the active policy and its application, service, port, and address filters. Indicators are leads, not proof of malicious activity. Recent firewall rule changes come from the firewall and Security event logs, up to 200 events per log; audit settings, retention, permissions, and Group Policy can limit coverage. The current rule state is separate from historical event data, and one change can appear in both logs. The routing table is an active IPv4/IPv6 snapshot; the hosts file view excludes blank lines and comments.
+
+The established TCP connections menu option performs no AbuseIPDB lookups. A separate option checks unique public remote IP addresses through AbuseIPDB; private, loopback, and other special-purpose addresses are excluded. Investigation results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names. Tools do not create CSV logs.
 
 Network response tools can block or unblock individual IP addresses and create or remove Internet isolation rules. Address input accepts a single IP, a comma-separated list, or a CSV/TXT file containing IPs separated by commas or newlines; a single-column CSV may optionally start with `IPAddress`. Blocking uses confirmed inbound and outbound Windows Firewall rules owned by BlueHwk and requires enabled firewall profiles that permit local rules. Restoring removes only the corresponding BlueHwk rules, not other firewall policies.
 

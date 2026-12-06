@@ -171,15 +171,22 @@ function Invoke-BlueHwkScript {
     $Results = @(& $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters @($DependencySources))
     if ($Results.Count -gt 0) {
         # Create a category subfolder and CSV only when this investigative module explicitly requests logging.
-        $EffectiveLogFolder = if ($ScriptItem.LogFolder) {[string]$ScriptItem.LogFolder} else {$LogFolder}
+        $EffectiveLogFolder = if ($ScriptItem.NoLog) {$null} elseif ($ScriptItem.LogFolder) {[string]$ScriptItem.LogFolder} else {$LogFolder}
         if ($EffectiveLogFolder) {
             $LogDirectory = Join-Path $script:BlueHwkLogDirectory $EffectiveLogFolder
             New-Item -Path $LogDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
 
-            # Use the module title and a timestamp in the filename to avoid replacing an earlier result file.
-            $SafeTitle = $ScriptItem.Title -replace '[^A-Za-z0-9_-]', '_'
-            $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $SafeTitle, (Get-Date -Format 'HHmmss_fff'))
-            $Results | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -Force -ErrorAction Stop
+            # Use the configured log name or module title and a timestamp to avoid replacing an earlier result file.
+            $LogName = if ($ScriptItem.LogName) {[string]$ScriptItem.LogName} else {[string]$ScriptItem.Title}
+            $SafeTitle = $LogName -replace '[^A-Za-z0-9_-]', '_'
+            $FileStem = "{0}_{1}" -f $SafeTitle, (Get-Date -Format 'HHmmss')
+            $CsvPath = Join-Path $LogDirectory "$FileStem.csv"
+            $Counter = 1
+            while (Test-Path -LiteralPath $CsvPath) {
+                $Counter++
+                $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $FileStem, $Counter)
+            }
+            $Results | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -NoClobber -ErrorAction Stop
         }
 
         # Use list formatting for modules with many or long fields so values such as command lines are not truncated.
@@ -204,6 +211,7 @@ function Invoke-BlueHwkScript {
             }
         }
         elseif ($ScriptItem.View -eq 'List') {$Results | Format-List | Out-Host}
+        elseif ($ScriptItem.View -eq 'Raw' -and $ScriptItem.DisplayProperty) {$Results | ForEach-Object { $_.($ScriptItem.DisplayProperty) } | Out-Host}
         elseif ($ScriptItem.DisplayProperties) {$Results | Format-Table -Property $ScriptItem.DisplayProperties -AutoSize | Out-Host}
         else {$Results | Format-Table -AutoSize | Out-Host}
 

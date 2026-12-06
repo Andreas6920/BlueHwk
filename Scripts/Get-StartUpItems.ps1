@@ -1,4 +1,4 @@
-function Analyze-StartupItems {
+function Get-StartUpItems {
     [CmdletBinding()]
     param(
         [switch]$SkipVirusTotalLookup,

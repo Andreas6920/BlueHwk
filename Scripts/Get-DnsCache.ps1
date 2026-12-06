@@ -1,4 +1,4 @@
-function Get-BlueHwkDnsCache {
+function Get-DnsCache {
     [CmdletBinding()]
     param()
 
