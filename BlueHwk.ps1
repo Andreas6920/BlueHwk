@@ -45,7 +45,7 @@ $script:BlueHwkLogRoot = [Environment]::GetFolderPath('Desktop')
 if (-not $script:BlueHwkLogRoot -or -not (Test-Path -LiteralPath $script:BlueHwkLogRoot -PathType Container)) {
     $script:BlueHwkLogRoot = Join-Path $env:ProgramData 'BlueHwk'
 }
-$script:BlueHwkLogDirectory = Join-Path $script:BlueHwkLogRoot ("BlueHwk_Logs_{0}" -f (Get-Date -Format 'yyyy_MM_dd'))
+$script:BlueHwkLogDirectory = Join-Path $script:BlueHwkLogRoot ("{0}_Logs_{1}" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyy_MM_dd'))
 
 # Load the ASCII banner locally when running from the repository, or fetch the single asset for irm | iex and UAC launches.
 $BlueHwkLogoPath = if ($PSScriptRoot) {Join-Path $PSScriptRoot 'assets\ascii-bluehwk.txt'} else {$null}
