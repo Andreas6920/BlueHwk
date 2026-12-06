@@ -96,7 +96,7 @@ function Invoke-BlueHwkModule {
         $LogFolder = if ($Module.LogFolder) {[string]$Module.LogFolder} else {$ParentLogFolder}
 
         switch ($Module.Mode) {
-            'Menu' {Show-BlueHwkMenu -Menu $Module -LogFolder $LogFolder}
+            'Menu' {return (Show-BlueHwkMenu -Menu $Module -LogFolder $LogFolder)}
             'Script' {Invoke-BlueHwkScript -ScriptItem $Module -LogFolder $LogFolder}
             'Planned' {Write-Host "'$($Module.Title)' is planned but not available yet." -ForegroundColor Yellow}
             default {throw "Module '$($MenuItem.Path)' has unsupported mode '$($Module.Mode)'."}
@@ -188,6 +188,14 @@ function Invoke-BlueHwkScript {
     }
 }
 
+# Display a consistent pause prompt and wait for one key without requiring the user to press Enter.
+function Wait-BlueHwkForKey {
+    param([string]$Message = 'Press any key to continue...')
+
+    Write-Host $Message -ForegroundColor Gray
+    $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
+}
+
 # Render a menu and handle its choices; returning from a nested call naturally brings the user back to its parent.
 function Show-BlueHwkMenu {
     [CmdletBinding()]
@@ -210,6 +218,18 @@ function Show-BlueHwkMenu {
             Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
             Write-Host ''
         }
+        elseif ($Menu.Banner) {
+            # Give every submenu the same visual identity, with one blank line around the cyan banner.
+            Write-Host ''
+            Write-Host $Menu.Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
+            Write-Host ''
+            Write-Host "Submenu: $($Menu.Title)"
+
+            # Display the inherited module log directory so the user knows where its investigation results are stored.
+            $MenuLogDirectory = if ($LogFolder) {Join-Path $script:BlueHwkLogDirectory $LogFolder} else {$script:BlueHwkLogDirectory}
+            Write-Host "Logs: $MenuLogDirectory"
+            Write-Host ''
+        }
         else {
             Write-Host "BlueHwk | $($Menu.Title)" -ForegroundColor Cyan
             Write-Host ''
@@ -230,35 +250,43 @@ function Show-BlueHwkMenu {
             Write-Host '      [0] Exit'
         }
         else {
-            Write-Host '      [0] Back to main menu'
+            Write-Host ''
+            Write-Host '      [0] <- Go back to main menu'
         }
 
         Write-Host ''
         $Selection = Read-Host 'Select an option'
-        # Return from this menu level rather than exiting the PowerShell host.
-        if ($Selection -eq '0') {return}
+        # Return from the whole submenu chain without pausing, while keeping main-menu exit local to the entrypoint.
+        if ($Selection -eq '0') {
+            if ($IsMainMenu) {return}
+            return 'BackToMain'
+        }
 
         $SelectedItem = $Menu.Items | Where-Object {$_.Key -eq $Selection} | Select-Object -First 1
         if (-not $SelectedItem) {
             Write-Host 'Invalid selection.' -ForegroundColor Red
-            [void](Read-Host 'Press Enter to continue')
+            Wait-BlueHwkForKey
             continue
         }
 
         # Main-menu items load modules; module menus can load another module or execute one script.
         switch ($SelectedItem.Type) {
             'Module' {
-                Invoke-BlueHwkModule -MenuItem $SelectedItem -ParentLogFolder $LogFolder
-                [void](Read-Host 'Press Enter to return to this menu')
+                $NavigationResult = Invoke-BlueHwkModule -MenuItem $SelectedItem -ParentLogFolder $LogFolder
+                if ($NavigationResult -eq 'BackToMain') {
+                    if ($IsMainMenu) {continue}
+                    return 'BackToMain'
+                }
+                Wait-BlueHwkForKey
             }
             'Script' {
                 try {Invoke-BlueHwkScript -ScriptItem $SelectedItem -LogFolder $LogFolder}
                 catch {Write-Host "Could not run '$($SelectedItem.Title)': $($_.Exception.Message)" -ForegroundColor Red}
-                [void](Read-Host 'Press Enter to return to this menu')
+                Wait-BlueHwkForKey
             }
             default {
                 Write-Host 'This menu option is not configured.' -ForegroundColor Yellow
-                [void](Read-Host 'Press Enter to continue')
+                Wait-BlueHwkForKey
             }
         }
     }

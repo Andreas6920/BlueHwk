@@ -3,7 +3,7 @@
 # This module groups related network tools in a submenu so each script can also be reused by another module.
 # The AbuseIPDB lookup is available directly here and is also used by the copied TCP connection analyzer.
 [pscustomobject]@{
-    Title = 'Network analyzer'
+    Title = 'Network Analyzer'
     Mode = 'Menu'
     LogFolder = 'Network'
     Items = @(
