@@ -265,15 +265,17 @@ function Show-BlueHwkMenu {
         }
 
         $CurrentSection = $null
+        $DisplayedMenuItem = $false
         foreach ($Item in $Menu.Items) {
             if ($Item.Section -and $Item.Section -ne $CurrentSection) {
-                if ($IsMainMenu -and $CurrentSection) {Write-Host ''}
+                if ($DisplayedMenuItem) {Write-Host ''}
                 Write-Host "    $($Item.Section)" -ForegroundColor Cyan
                 $CurrentSection = $Item.Section
             }
 
             $Label = if ($Item.Status -eq 'Planned') {"$($Item.Title) (planned)"} else {$Item.Title}
             Write-Host "      [$($Item.Key)] $Label"
+            $DisplayedMenuItem = $true
         }
 
         Write-Host ''

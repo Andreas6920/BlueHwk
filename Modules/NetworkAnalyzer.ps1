@@ -13,10 +13,10 @@ $ConnectionColumns = @('DestinationIP', 'DestinationPort', 'State', 'PID', 'Proc
         [pscustomobject]@{Key = '3'; Title = 'Established TCP connections with AbuseIPDB'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-NetStatInfo.ps1'; Function = 'Get-NetStatInfo'; Dependencies = @('Scripts/Start-AbuseIPDBLookup.ps1'); DisplayProperties = $ConnectionColumns}
         [pscustomobject]@{Key = '4'; Title = 'DNS cache'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-BlueHwkDnsCache.ps1'; Function = 'Get-BlueHwkDnsCache'; View = 'List'}
         [pscustomobject]@{Key = '5'; Title = 'Listening TCP ports and UDP endpoints'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-BlueHwkListeningPorts.ps1'; Function = 'Get-BlueHwkListeningPorts'; View = 'List'}
-        [pscustomobject]@{Key = '6'; Title = 'AbuseIPDB IP lookup'; Type = 'Script'; Section = 'Tools'; Status = 'Ready'; Path = 'Scripts/Start-AbuseIPDBLookup.ps1'; Function = 'Start-AbuseIPDBLookup'; Prompt = 'IpAddress'}
-        [pscustomobject]@{Key = '7'; Title = 'Block an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Stop-NetworkConnection'; Prompt = 'NetworkIPAddress'}
-        [pscustomobject]@{Key = '8'; Title = 'Isolate This PC From the Internet'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Stop-NetworkConnection'; Parameters = @{All = $true}}
-        [pscustomobject]@{Key = '9'; Title = 'Unblock an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Start-NetworkConnection'; Prompt = 'NetworkIPAddress'}
-        [pscustomobject]@{Key = '10'; Title = 'Restore Internet access'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Start-NetworkConnection'; Parameters = @{All = $true}}
+        [pscustomobject]@{Key = '10'; Title = 'AbuseIPDB IP lookup'; Type = 'Script'; Section = 'Tools'; Status = 'Ready'; Path = 'Scripts/Start-AbuseIPDBLookup.ps1'; Function = 'Start-AbuseIPDBLookup'; Prompt = 'IpAddress'}
+        [pscustomobject]@{Key = '11'; Title = 'Block an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Stop-NetworkConnection'; Prompt = 'NetworkIPAddress'}
+        [pscustomobject]@{Key = '12'; Title = 'Unblock an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Start-NetworkConnection'; Prompt = 'NetworkIPAddress'}
+        [pscustomobject]@{Key = '13'; Title = 'Isolate This PC From the Internet'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Stop-NetworkConnection'; Parameters = @{All = $true}}
+        [pscustomobject]@{Key = '14'; Title = 'Restore Internet access'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkResponse.ps1'; Function = 'Start-NetworkConnection'; Parameters = @{All = $true}}
     )
 }
