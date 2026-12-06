@@ -210,29 +210,34 @@ function Show-BlueHwkMenu {
     # Re-display the current menu after each action until the user chooses Back or Exit.
     while ($true) {
         Clear-Host
-        if ($IsMainMenu -and $Menu.Banner) {
+        $Banner = if ($Menu.Banner) {$Menu.Banner} else {$BlueHwkLogo}
+        if ($IsMainMenu -and $Banner) {
             # Start with exactly one blank line, then show the unindented ASCII logo in cyan.
             Write-Host ''
-            Write-Host $Menu.Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
+            Write-Host $Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
             Write-Host ''
             Write-Host "Version 0.2 | Logs: $script:BlueHwkLogDirectory"
             Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
             Write-Host ''
         }
-        elseif ($Menu.Banner) {
+        elseif ($Banner) {
             # Give every submenu the same visual identity, with one blank line around the cyan banner.
             Write-Host ''
-            Write-Host $Menu.Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
+            Write-Host $Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
             Write-Host ''
             Write-Host "Submenu: $($Menu.Title)"
 
             # Display the inherited module log directory so the user knows where its investigation results are stored.
             $MenuLogDirectory = if ($LogFolder) {Join-Path $script:BlueHwkLogDirectory $LogFolder} else {$script:BlueHwkLogDirectory}
-            Write-Host "Logs: $MenuLogDirectory"
+            Write-Host "Version 0.2 | Logs: $MenuLogDirectory"
+            Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
             Write-Host ''
         }
         else {
             Write-Host "BlueHwk | $($Menu.Title)" -ForegroundColor Cyan
+            $MenuLogDirectory = if ($LogFolder) {Join-Path $script:BlueHwkLogDirectory $LogFolder} else {$script:BlueHwkLogDirectory}
+            Write-Host "Version 0.2 | Logs: $MenuLogDirectory"
+            Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
             Write-Host ''
         }
 
@@ -252,7 +257,7 @@ function Show-BlueHwkMenu {
         }
         else {
             Write-Host ''
-            Write-Host '      [0] <- Go back to main menu'
+            Write-Host '      [0] Go back to main menu'
         }
 
         Write-Host ''
