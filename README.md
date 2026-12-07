@@ -46,6 +46,10 @@ The Process Analyzer lists running processes or filters for locally detected ind
 
 The process scan does not perform VirusTotal lookups or upload files. To check a particular SHA256, use the existing File Analyzer. The separate Process Explorer menu option downloads the portable tool from Microsoft Sysinternals, verifies its executable signature, and starts it from the Desktop. VirusTotal integration in Process Explorer is controlled separately by the user and may transmit information to VirusTotal; review its prompts and terms before enabling it.
 
+## Eradication
+
+The Eradication menu downloads HitmanPro, Malwarebytes, Emsisoft Emergency Kit, or Trellix Stinger to the Desktop without automatically launching or installing them. Existing files are not overwritten. Trellix requires the user to review and accept its license before download. Sophos may require an interactive export check; if the direct download fails, use the official Sophos download page shown by BlueHwk.
+
 ## In Progress
 
 BlueHwk is being expanded to download third-party tools for further investigation, malware removal, and other security-focused tasks. Full network containment with an exception for a direct tunnel to a designated second PC remains in development.
