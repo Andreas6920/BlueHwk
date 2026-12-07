@@ -2,6 +2,7 @@ function Get-StartUpItems {
     [CmdletBinding()]
     param(
         [switch]$SkipVirusTotalLookup,
+        [switch]$IncludeAdditionalPersistence,
         [string]$ApiKey
     )
 
@@ -134,5 +135,54 @@ function Get-StartUpItems {
         }
     }
 
-    return $StartupResults
+    if (-not $IncludeAdditionalPersistence) {return $StartupResults}
+
+    # Collect enabled scheduled tasks that have a logon or system-start trigger, without querying task actions online.
+    $ScheduledTaskResults = @()
+    try {
+        $ScheduledTaskResults = @(foreach ($Task in @(Get-ScheduledTask -ErrorAction Stop)) {
+            if ([string]$Task.State -eq 'Disabled') {continue}
+            $TriggerTypes = @(
+                foreach ($Trigger in @($Task.Triggers)) {
+                    if (-not $Trigger) {continue}
+                    $TriggerClass = [string]$Trigger.CimClass.CimClassName
+                    if ($TriggerClass -match '(?i)LogonTrigger$') {'Logon'}
+                    elseif ($TriggerClass -match '(?i)BootTrigger$') {'Startup'}
+                }
+            ) | Sort-Object -Unique
+            if (-not $TriggerTypes) {continue}
+
+            $Actions = @(
+                foreach ($Action in @($Task.Actions)) {
+                    $Command = [string]$Action.Execute
+                    $Arguments = [string]$Action.Arguments
+                    if ($Arguments) {"$Command $Arguments".Trim()} else {$Command}
+                }
+            )
+            [pscustomobject]@{
+                TaskName = $Task.TaskName
+                TaskPath = $Task.TaskPath
+                State = $Task.State
+                TriggerTypes = $TriggerTypes -join ', '
+                RunAsUser = $Task.Principal.UserId
+                RunLevel = $Task.Principal.RunLevel
+                Actions = $Actions -join ' | '
+            }
+        })
+    }
+    catch {Write-Warning "Scheduled tasks could not be collected: $($_.Exception.Message)"}
+
+    # Collect services configured to start automatically; do not start, stop, or modify them.
+    $AutomaticServiceResults = @()
+    try {
+        $AutomaticServiceResults = @(Get-CimInstance -ClassName Win32_Service -Filter "StartMode = 'Auto'" -ErrorAction Stop |
+            Select-Object -Property Name, DisplayName, StartMode, DelayedAutoStart, State, StartName, ProcessId, PathName)
+    }
+    catch {Write-Warning "Automatic services could not be collected: $($_.Exception.Message)"}
+
+    return [pscustomobject]@{
+        StartupItems = @($StartupResults)
+        ScheduledTasks = $ScheduledTaskResults
+        AutomaticServices = $AutomaticServiceResults
+    }
 }

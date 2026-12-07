@@ -48,6 +48,10 @@ The Process Analyzer lists running processes or filters for locally detected ind
 
 The process scan does not perform VirusTotal lookups or upload files. To check a particular SHA256, use the existing File Analyzer. The separate Process Explorer menu option downloads the portable tool from Microsoft Sysinternals, verifies its executable signature, and starts it from the Desktop. VirusTotal integration in Process Explorer is controlled separately by the user and may transmit information to VirusTotal; review its prompts and terms before enabling it.
 
+## Persistence Analyzer
+
+Each persistence scan displays startup items, enabled scheduled tasks triggered at logon or system startup, and services configured for automatic startup. It writes separate CSV files for startup items, scheduled tasks, and automatic services under the `Persistance` log folder. VirusTotal enrichment is optional and applies only to actual startup executable hashes, not task actions or services. Task and service inventory is read-only; unavailable data may be reported as warnings.
+
 ## Eradication
 
 The Eradication menu downloads HitmanPro, Malwarebytes, Emsisoft Emergency Kit, or Trellix Stinger to the Desktop. HitmanPro and Emsisoft Emergency Kit are signature-checked and started after download; the other tools are not started or installed automatically. Existing files are not overwritten. Trellix requires the user to review and accept its license before download.

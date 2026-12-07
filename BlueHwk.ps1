@@ -169,6 +169,58 @@ function Invoke-BlueHwkScript {
     }
 
     $Results = @(& $ScriptRunner $ScriptCode $ScriptItem.Function $BoundParameters @($DependencySources))
+    if ($ScriptItem.ResultGroups -and $Results.Count -eq 1) {
+        $EffectiveLogFolder = if ($ScriptItem.NoLog) {$null} elseif ($ScriptItem.LogFolder) {[string]$ScriptItem.LogFolder} else {$LogFolder}
+        $LogDirectory = $null
+        if ($EffectiveLogFolder) {
+            $LogDirectory = Join-Path $script:BlueHwkLogDirectory $EffectiveLogFolder
+            New-Item -Path $LogDirectory -ItemType Directory -Force -ErrorAction Stop | Out-Null
+        }
+
+        foreach ($Group in $ScriptItem.ResultGroups) {
+            $GroupResults = @($Results[0].PSObject.Properties[[string]$Group.Property].Value)
+            Write-Host "`n$($Group.Title)" -ForegroundColor Cyan
+            if ($GroupResults.Count -eq 0) {
+                Write-Host "No $($Group.Title.ToLowerInvariant()) found." -ForegroundColor Yellow
+                continue
+            }
+
+            if ($LogDirectory) {
+                $SafeTitle = ([string]$Group.LogName) -replace '[^A-Za-z0-9_-]', '_'
+                $FileStem = "{0}_{1}" -f $SafeTitle, (Get-Date -Format 'HHmmss')
+                $CsvPath = Join-Path $LogDirectory "$FileStem.csv"
+                $Counter = 1
+                while (Test-Path -LiteralPath $CsvPath) {
+                    $Counter++
+                    $CsvPath = Join-Path $LogDirectory ("{0}_{1}.csv" -f $FileStem, $Counter)
+                }
+                $GroupResults | Export-Csv -LiteralPath $CsvPath -NoTypeInformation -Encoding UTF8 -NoClobber -ErrorAction Stop
+            }
+
+            if ($Group.View -eq 'List') {
+                foreach ($Result in $GroupResults) {
+                    $HighlightColor = $null
+                    foreach ($Property in @($Group.HighlightAboveOneProperties)) {
+                        if (-not $Property) {continue}
+                        $Count = 0
+                        if ([int]::TryParse([string]($Result.$Property), [ref]$Count) -and $Count -gt 1) {$HighlightColor = 'Red'; break}
+                    }
+                    if (-not $HighlightColor -and $Group.HighlightFalseProperty) {
+                        $Value = $Result.($Group.HighlightFalseProperty)
+                        if ($Value -is [bool] -and -not $Value) {$HighlightColor = 'Yellow'}
+                    }
+                    if ($HighlightColor) {Write-Host ($Result | Format-List | Out-String) -ForegroundColor $HighlightColor}
+                    else {$Result | Format-List | Out-Host}
+                }
+            }
+            elseif ($Group.DisplayProperties) {$GroupResults | Format-Table -Property $Group.DisplayProperties -AutoSize | Out-Host}
+            else {$GroupResults | Format-Table -AutoSize | Out-Host}
+
+            if ($LogDirectory) {Write-Host "Results saved to '$CsvPath'." -ForegroundColor Green}
+        }
+        return
+    }
+
     if ($Results.Count -gt 0) {
         # Create a category subfolder and CSV only when this investigative module explicitly requests logging.
         $EffectiveLogFolder = if ($ScriptItem.NoLog) {$null} elseif ($ScriptItem.LogFolder) {[string]$ScriptItem.LogFolder} else {$LogFolder}
