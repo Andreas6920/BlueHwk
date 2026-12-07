@@ -28,7 +28,7 @@ BlueHwk is a PowerShell toolkit for investigating potentially suspicious activit
 
 Network Analyzer shows network interfaces, established TCP connections, and the DNS client cache. Connections include process information when available. These are snapshots; DNS cache entries cannot reliably identify the process that requested them, and process IDs can be reused.
 
-Firewall rule review collects the active policy and its application, service, port, and address filters. Indicators are leads, not proof of malicious activity. Recent firewall rule changes come from the firewall and Security event logs, up to 200 events per log; audit settings, retention, permissions, and Group Policy can limit coverage. The current rule state is separate from historical event data, and one change can appear in both logs. The routing table is an active IPv4/IPv6 snapshot; the hosts file view excludes blank lines and comments.
+Firewall profiles show the effective Windows Firewall settings. The routing table is an active IPv4/IPv6 snapshot; the hosts file view excludes blank lines and comments.
 
 The established TCP connections option automatically checks unique public remote IP addresses through AbuseIPDB when an API key is available. If no key is available, it displays a warning and omits the AbuseIPDB columns. Private, loopback, and other special-purpose addresses are excluded from online checks. Investigation results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names. Tools do not create CSV logs.
 
