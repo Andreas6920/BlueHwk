@@ -78,7 +78,7 @@ function Get-StartUpItems {
 
         if ($FilePath -and (Test-Path -LiteralPath $FilePath -PathType Leaf)) {
             try {
-                # Preserve the previous HashValue behavior and also expose the file-specific SHA256 used by VirusTotal.
+                # Expose the file-specific SHA256 in both hash fields for VirusTotal and local review.
                 $SHA256 = (Get-FileHash -LiteralPath $FilePath -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
                 $HashValue = $SHA256
             }
@@ -86,15 +86,6 @@ function Get-StartUpItems {
                 $VirusTotalError = "File hash failed: $($_.Exception.Message)"
             }
         }
-        if (-not $HashValue) {
-            # Retain the original command-string hash fallback when no actual file can be resolved or hashed.
-            $CommandBytes = [Text.Encoding]::UTF8.GetBytes($CommandLine)
-            $Sha256Provider = [Security.Cryptography.SHA256]::Create()
-            try {$CommandHashBytes = $Sha256Provider.ComputeHash($CommandBytes)}
-            finally {$Sha256Provider.Dispose()}
-            $HashValue = ($CommandHashBytes | ForEach-Object {$_.ToString('x2')}) -join ''
-        }
-
         # Only send an actual file SHA256 to VirusTotal; never submit a hash made from command-line text.
         if (-not $SkipVirusTotalLookup -and $SHA256) {
             if ($ApiKeyError) {

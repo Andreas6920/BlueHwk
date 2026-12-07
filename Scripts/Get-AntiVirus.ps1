@@ -1,4 +1,4 @@
-function Get-MalwareRemovalTool {
+function Get-AntiVirus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -7,7 +7,7 @@ function Get-MalwareRemovalTool {
     )
 
     $Url = switch ($Name) {
-        'HitmanPro' {'https://download.sophos.com/endpoint/clients/HitmanPro_x64.exe'}
+        'HitmanPro' {'https://dl.surfright.nl/HitmanPro_x64.exe'}
         'Malwarebytes' {'https://data-cdn.mbamupdates.com/web/mb5-setup-consumer/MBSetup.exe:MBSetup-3.3.exe'}
         'Emsisoft' {'https://dl.emsisoft.com/EmsisoftEmergencyKit.exe'}
         'Stinger' {'https://downloadcenter.trellix.com/products/mcafee-avert/Stinger/stinger64.exe'}
@@ -28,6 +28,7 @@ function Get-MalwareRemovalTool {
     if ($Name -eq 'Malwarebytes') {$FileName = ($FileName -split ':')[-1]}
     $FilePath = Join-Path -Path $Desktop -ChildPath $FileName
     $Reserved = $false
+    $Downloaded = $false
     $WebClient = $null
     try {
         $Reservation = [IO.File]::Open($FilePath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
@@ -43,12 +44,25 @@ function Get-MalwareRemovalTool {
         finally {$Stream.Dispose()}
         if (-not $ValidExecutable) {throw 'The downloaded response is not a Windows executable.'}
 
+        if ($Name -in @('HitmanPro', 'Emsisoft')) {
+            $Signature = Get-AuthenticodeSignature -LiteralPath $FilePath -ErrorAction Stop
+            $ExpectedSigner = if ($Name -eq 'HitmanPro') {'(?i)(?:^|,\s*)O=Sophos (?:Ltd|Limited)(?:,|$)'} else {'(?i)(?:^|,\s*)(?:O|CN)="?Emsisoft\b'}
+            if ($Signature.Status -ne 'Valid' -or -not $Signature.SignerCertificate -or $Signature.SignerCertificate.Subject -notmatch $ExpectedSigner) {
+                throw "The downloaded $Name file does not have a valid vendor signature."
+            }
+        }
+        $Downloaded = $true
         Write-Host "$Name downloaded to '$FilePath'." -ForegroundColor Green
+        if ($Name -in @('HitmanPro', 'Emsisoft')) {
+            Start-Process -FilePath $FilePath -WorkingDirectory $Desktop -ErrorAction Stop | Out-Null
+            Write-Host "$Name started." -ForegroundColor Green
+        }
     }
     catch {
-        if ($Reserved) {Remove-Item -LiteralPath $FilePath -Force -ErrorAction SilentlyContinue}
+        if ($Reserved -and -not $Downloaded) {Remove-Item -LiteralPath $FilePath -Force -ErrorAction SilentlyContinue}
+        if ($Downloaded -and $Name -in @('HitmanPro', 'Emsisoft')) {throw "$Name was downloaded to '$FilePath' but could not be started: $($_.Exception.Message)"}
         if ($Name -eq 'HitmanPro') {
-            throw "HitmanPro download failed: $($_.Exception.Message) Review any Sophos export checks and download manually from https://www.sophos.com/en-us/products/hitmanpro/downloads."
+            throw "HitmanPro download or verification failed: $($_.Exception.Message) Download manually from https://www.sophos.com/en-us/products/hitmanpro/downloads."
         }
         throw "Could not download $Name`: $($_.Exception.Message)"
     }

@@ -4,7 +4,7 @@ function Get-NetStatInfo {
         Lists established TCP connections and optionally enriches public remote IPs with AbuseIPDB data.
 
     .DESCRIPTION
-        Returns structured objects suitable for CSV export. Load Start-AbuseIPDBLookup before enabling enrichment.
+        Returns structured objects suitable for CSV export. Load AbuseIPDB.ps1 for automatic key resolution and enrichment.
 
     .PARAMETER MaxAgeInDays
         How far back AbuseIPDB should look.
@@ -15,6 +15,9 @@ function Get-NetStatInfo {
     .PARAMETER SkipAbuseIPDBLookup
         Skip enrichment calls to AbuseIPDB.
 
+    .PARAMETER ApiKey
+        Optional AbuseIPDB API key. When omitted, the shared resolver checks the existing key sources without prompting.
+
     .EXAMPLE
         Get-NetStatInfo -SkipAbuseIPDBLookup | Export-Csv -Path C:\net.csv -NoTypeInformation -Encoding UTF8 -Force
     #>
@@ -23,7 +26,8 @@ function Get-NetStatInfo {
     param(
         [int]$MaxAgeInDays = 90,
         [int]$TimeoutSec = 10,
-        [switch]$SkipAbuseIPDBLookup
+        [switch]$SkipAbuseIPDBLookup,
+        [string]$ApiKey
     )
 
 
@@ -64,7 +68,17 @@ function Get-NetStatInfo {
 
     # AbuseIPDB cache (per unique IP)
     $AbuseCache = @{}
-    $LookupAvailable = -not $SkipAbuseIPDBLookup -and [bool](Get-Command Start-AbuseIPDBLookup -CommandType Function -ErrorAction SilentlyContinue)
+    $UseAbuseIPDB = $false
+    $ResolvedApiKey = $null
+    if (-not $SkipAbuseIPDBLookup) {
+        if (Get-Command Get-AbuseIPDBApiKey -CommandType Function -ErrorAction SilentlyContinue) {$ResolvedApiKey = Get-AbuseIPDBApiKey -ApiKey $ApiKey}
+        elseif ($ApiKey) {$ResolvedApiKey = $ApiKey}
+        else {$ResolvedApiKey = $env:ABUSEIPDB}
+
+        if ([string]::IsNullOrWhiteSpace($ResolvedApiKey)) {Write-Host '[!]    AbuseIPDB ApiKey not provided' -ForegroundColor Red}
+        elseif (-not (Get-Command Start-AbuseIPDBLookup -CommandType Function -ErrorAction SilentlyContinue)) {Write-Warning 'AbuseIPDB lookup is unavailable; showing local results only.'}
+        else {$UseAbuseIPDB = $true}
+    }
 
     $Results = foreach ($Connection in $Connections) {
         $RemoteIP = [string]$Connection.RemoteAddress
@@ -77,11 +91,11 @@ function Get-NetStatInfo {
         }
 
         $Abuse = $null
-        $LookupStatus = if ($SkipAbuseIPDBLookup) {'Disabled'} elseif ($AddressScope -ne 'Public') {'SkippedNonPublic'} elseif (-not $LookupAvailable) {'Unavailable'} else {'Pending'}
-        if ($LookupStatus -eq 'Pending') {
+        $LookupStatus = if ($AddressScope -ne 'Public') {'SkippedNonPublic'} else {'Pending'}
+        if ($UseAbuseIPDB -and $LookupStatus -eq 'Pending') {
             if (-not $AbuseCache.ContainsKey($RemoteIP)) {
                 try {
-                    $LookupResult = Start-AbuseIPDBLookup -IpAddress $RemoteIP -MaxAgeInDays $MaxAgeInDays -TimeoutSec $TimeoutSec -ErrorAction Stop
+                    $LookupResult = Start-AbuseIPDBLookup -IpAddress $RemoteIP -MaxAgeInDays $MaxAgeInDays -TimeoutSec $TimeoutSec -ApiKey $ResolvedApiKey -ErrorAction Stop
                     if (-not $LookupResult) {throw 'The lookup returned no result.'}
                     $AbuseCache[$RemoteIP] = $LookupResult
                 }
@@ -91,7 +105,7 @@ function Get-NetStatInfo {
             $LookupStatus = if ($Abuse.Error) {'Failed'} else {'Complete'}
         }
 
-        [pscustomobject]@{
+        $Record = [ordered]@{
             LocalAddress = $Connection.LocalAddress
             LocalPort = $Connection.LocalPort
             DestinationIP = $RemoteIP
@@ -102,16 +116,20 @@ function Get-NetStatInfo {
             ProcessName = $ProcessName
             FilePath = if ($Process) {$Process.ExecutablePath} else {$null}
             CommandLine = if ($Process) {$Process.CommandLine} else {$null}
-            Domain = $Abuse.Domain
-            ISP = $Abuse.ISP
-            Country = $Abuse.Country
-            AbusedReports = $Abuse.TotalReports
-            ConfidenceScore = $Abuse.AbuseScore
-            LastReportedAt = $Abuse.LastReportedAt
-            AbuseLookupStatus = $LookupStatus
-            AbuseLookupErr = $Abuse.Error
         }
+        if ($UseAbuseIPDB) {
+            $Record['Domain'] = $Abuse.Domain
+            $Record['ISP'] = $Abuse.ISP
+            $Record['Country'] = $Abuse.Country
+            $Record['AbusedReports'] = $Abuse.TotalReports
+            $Record['ConfidenceScore'] = $Abuse.AbuseScore
+            $Record['LastReportedAt'] = $Abuse.LastReportedAt
+            $Record['AbuseLookupStatus'] = $LookupStatus
+            $Record['AbuseLookupErr'] = $Abuse.Error
+        }
+        [pscustomobject]$Record
     }
 
-    $Results | Sort-Object ISP, Domain, DestinationIP, DestinationPort
+    if ($UseAbuseIPDB) {$Results | Sort-Object ISP, Domain, DestinationIP, DestinationPort}
+    else {$Results | Sort-Object DestinationIP, DestinationPort}
 }

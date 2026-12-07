@@ -30,9 +30,11 @@ Network Analyzer shows network interfaces, established TCP connections, and the 
 
 Firewall rule review collects the active policy and its application, service, port, and address filters. Indicators are leads, not proof of malicious activity. Recent firewall rule changes come from the firewall and Security event logs, up to 200 events per log; audit settings, retention, permissions, and Group Policy can limit coverage. The current rule state is separate from historical event data, and one change can appear in both logs. The routing table is an active IPv4/IPv6 snapshot; the hosts file view excludes blank lines and comments.
 
-The established TCP connections menu option performs no AbuseIPDB lookups. A separate option checks unique public remote IP addresses through AbuseIPDB; private, loopback, and other special-purpose addresses are excluded. Investigation results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names. Tools do not create CSV logs.
+The established TCP connections option automatically checks unique public remote IP addresses through AbuseIPDB when an API key is available. If no key is available, it displays a warning and omits the AbuseIPDB columns. Private, loopback, and other special-purpose addresses are excluded from online checks. Investigation results are saved under the `Network` log folder and may contain sensitive addresses, command lines, and DNS names. Tools do not create CSV logs.
 
 Network response tools can block or unblock individual IP addresses and create or remove Internet isolation rules. Address input accepts a single IP, a comma-separated list, or a CSV/TXT file containing IPs separated by commas or newlines; a single-column CSV may optionally start with `IPAddress`. Blocking uses confirmed inbound and outbound Windows Firewall rules owned by BlueHwk and requires enabled firewall profiles that permit local rules. Restoring removes only the corresponding BlueHwk rules, not other firewall policies.
+
+For standalone use, load `Start-NetworkConnection.ps1` before `Stop-NetworkConnection.ps1`; it supplies their shared address and rule helpers. The menu loads and caches the restore script before blocking so it remains available in the same session after isolation.
 
 Internet isolation uses the Windows Firewall `Internet` address keyword. It can interrupt remote access and is not guaranteed to block traffic through local proxies, VPNs, or other bypasses; independently verify containment. Keep the BlueHwk session open to use its restore action. If the session is lost and the remote launcher is unavailable, an administrator can remove only the isolation rules locally:
 
@@ -48,7 +50,7 @@ The process scan does not perform VirusTotal lookups or upload files. To check a
 
 ## Eradication
 
-The Eradication menu downloads HitmanPro, Malwarebytes, Emsisoft Emergency Kit, or Trellix Stinger to the Desktop without automatically launching or installing them. Existing files are not overwritten. Trellix requires the user to review and accept its license before download. Sophos may require an interactive export check; if the direct download fails, use the official Sophos download page shown by BlueHwk.
+The Eradication menu downloads HitmanPro, Malwarebytes, Emsisoft Emergency Kit, or Trellix Stinger to the Desktop. HitmanPro and Emsisoft Emergency Kit are signature-checked and started after download; the other tools are not started or installed automatically. Existing files are not overwritten. Trellix requires the user to review and accept its license before download.
 
 ## In Progress
 

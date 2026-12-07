@@ -178,6 +178,7 @@ function Invoke-BlueHwkScript {
 
             # Use the configured log name or module title and a timestamp to avoid replacing an earlier result file.
             $LogName = if ($ScriptItem.LogName) {[string]$ScriptItem.LogName} else {[string]$ScriptItem.Title}
+            if ($ScriptItem.LogNameWhenProperty -and $Results[0].PSObject.Properties[[string]$ScriptItem.LogNameWhenProperty.Property]) {$LogName = [string]$ScriptItem.LogNameWhenProperty.Name}
             $SafeTitle = $LogName -replace '[^A-Za-z0-9_-]', '_'
             $FileStem = "{0}_{1}" -f $SafeTitle, (Get-Date -Format 'HHmmss')
             $CsvPath = Join-Path $LogDirectory "$FileStem.csv"
