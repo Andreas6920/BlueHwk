@@ -50,7 +50,7 @@ $script:BlueHwkLogDirectory = Join-Path $script:BlueHwkLogRoot ("{0}_Logs_{1}" -
 # Load the ASCII banner locally when running from the repository, or fetch the single asset for irm | iex and UAC launches.
 $BlueHwkLogoPath = if ($PSScriptRoot) {Join-Path $PSScriptRoot 'assets\ascii-bluehwk.txt'} else {$null}
 if ($BlueHwkLogoPath -and (Test-Path -LiteralPath $BlueHwkLogoPath -PathType Leaf)) {
-    $BlueHwkLogo = Get-Content -LiteralPath $BlueHwkLogoPath -Raw
+    $BlueHwkLogo = Get-Content -LiteralPath $BlueHwkLogoPath -Raw -Encoding UTF8
 }
 else {
     $BlueHwkLogoUrl = "$script:BlueHwkBaseUrl/assets/ascii-bluehwk.txt"
@@ -292,45 +292,34 @@ function Show-BlueHwkMenu {
     )
 
     # Re-display the current menu after each action until the user chooses Back or Exit.
+    $Separator = '=' * 64
     while ($true) {
         Clear-Host
         $Banner = if ($Menu.Banner) {$Menu.Banner} else {$BlueHwkLogo}
-        if ($IsMainMenu -and $Banner) {
-            # Start with exactly one blank line, then show the unindented ASCII logo in cyan.
+        if ($Banner) {
+            # Surround the cyan ASCII logo with one blank line on each side.
             Write-Host ''
             Write-Host $Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
-            Write-Host ''
-            Write-Host "Version 0.2 | Logs: $script:BlueHwkLogDirectory"
-            Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
             Write-Host ''
         }
-        elseif ($Banner) {
-            # Give every submenu the same visual identity, with one blank line around the cyan banner.
-            Write-Host ''
-            Write-Host $Banner.TrimEnd("`r", "`n") -ForegroundColor Cyan
-            Write-Host ''
-            Write-Host "Submenu: $($Menu.Title)"
 
-            # Display the inherited module log directory so the user knows where its investigation results are stored.
-            $MenuLogDirectory = if ($LogFolder) {Join-Path $script:BlueHwkLogDirectory $LogFolder} else {$script:BlueHwkLogDirectory}
-            Write-Host "Version 0.2 | Logs: $MenuLogDirectory"
-            Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
-            Write-Host ''
-        }
-        else {
-            Write-Host "BlueHwk | $($Menu.Title)" -ForegroundColor Cyan
-            $MenuLogDirectory = if ($LogFolder) {Join-Path $script:BlueHwkLogDirectory $LogFolder} else {$script:BlueHwkLogDirectory}
-            Write-Host "Version 0.2 | Logs: $MenuLogDirectory"
-            Write-Host 'Creator: Andreas6920 | https://github.com/Andreas6920/'
-            Write-Host ''
-        }
+        # Show aligned information lines between two cyan separators; submenus show where they are instead of the version.
+        # The log line shows the inherited module log directory so the user knows where its investigation results are stored.
+        $MenuLogDirectory = if ($LogFolder) {Join-Path $script:BlueHwkLogDirectory $LogFolder} else {$script:BlueHwkLogDirectory}
+        Write-Host $Separator -ForegroundColor Cyan
+        if ($IsMainMenu) {Write-Host '  Version  : 0.2'}
+        else {Write-Host "  Location : Main Menu > $($Menu.Title)"}
+        Write-Host "  Logs     : $MenuLogDirectory"
+        Write-Host '  Creator  : Andreas6920 | https://github.com/Andreas6920/'
+        Write-Host $Separator -ForegroundColor Cyan
+        Write-Host ''
 
         $CurrentSection = $null
         $DisplayedMenuItem = $false
         foreach ($Item in $Menu.Items) {
             if ($Item.Section -and $Item.Section -ne $CurrentSection) {
                 if ($DisplayedMenuItem) {Write-Host ''}
-                Write-Host "    $($Item.Section)" -ForegroundColor Cyan
+                Write-Host "  $($Item.Section)" -ForegroundColor Cyan
                 $CurrentSection = $Item.Section
             }
 
@@ -342,9 +331,12 @@ function Show-BlueHwkMenu {
         Write-Host ''
         if ($IsMainMenu) {Write-Host '      [0] Exit' -ForegroundColor Yellow}
         else {Write-Host '      [0] Go back to main menu' -ForegroundColor Yellow}
-
         Write-Host ''
-        $Selection = Read-Host 'Select an option'
+        Write-Host $Separator -ForegroundColor Cyan
+        Write-Host ''
+
+        Write-Host '  Select an option > ' -NoNewline
+        $Selection = ([string](Read-Host)).Trim()
         # Return from the whole submenu chain without pausing, while keeping main-menu exit local to the entrypoint.
         if ($Selection -eq '0') {
             if ($IsMainMenu) {return}
