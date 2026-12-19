@@ -29,7 +29,7 @@ $PersistenceResultGroups = @{
     Title = 'Processes & Persistence'
     Mode = 'Menu'
     Items = @(
-        [pscustomobject]@{Key = '1'; Title = 'Running processes'; Type = 'Script'; Section = 'Investigate'; Status = 'Ready'; Path = 'Scripts/Get-ProcessAnalysis.ps1'; Function = 'Get-ProcessAnalysis'; View = 'List'; LogFolder = 'Process'}
+        [pscustomobject]@{Key = '1'; Title = 'Running processes'; Type = 'Script'; Section = 'Investigate'; Status = 'Ready'; Path = 'Scripts/Get-ProcessAnalysis.ps1'; Function = 'Get-ProcessAnalysis'; LogFolder = 'Process'}
         [pscustomobject]@{Key = '2'; Title = 'Processes with indicators'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-ProcessAnalysis.ps1'; Function = 'Get-ProcessAnalysis'; Parameters = @{SuspiciousOnly = $true}; View = 'List'; LogFolder = 'Process'}
         [pscustomobject]@{Key = '3'; Title = 'RAM dump'; Type = 'Script'; Status = 'Planned'}
         [pscustomobject]@{Key = '4'; Title = 'Scheduled tasks'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-StartUpItems.ps1'; Function = 'Get-StartUpItems'; Parameters = @{Group = 'ScheduledTasks'}; ResultGroups = @($PersistenceResultGroups.ScheduledTasks); LogFolder = 'Persistence'}
