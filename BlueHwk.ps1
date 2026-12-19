@@ -293,6 +293,7 @@ function Show-BlueHwkMenu {
 
     # Re-display the current menu after each action until the user chooses Back or Exit.
     $Separator = '=' * 64
+    $ItemFormat = '      {0,-4}  {1}'
     while ($true) {
         Clear-Host
         $Banner = if ($Menu.Banner) {$Menu.Banner} else {$BlueHwkLogo}
@@ -324,13 +325,13 @@ function Show-BlueHwkMenu {
             }
 
             $Label = if ($Item.Status -eq 'Planned') {"$($Item.Title) (planned)"} else {$Item.Title}
-            Write-Host "      [$($Item.Key)] $Label"
+            Write-Host ($ItemFormat -f "[$($Item.Key)]", $Label)
             $DisplayedMenuItem = $true
         }
 
         Write-Host ''
-        if ($IsMainMenu) {Write-Host '      [0] Exit' -ForegroundColor Yellow}
-        else {Write-Host '      [0] Go back to main menu' -ForegroundColor Yellow}
+        $BackLabel = if ($IsMainMenu) {'Exit'} else {'Go back to main menu'}
+        Write-Host ($ItemFormat -f '[0]', $BackLabel) -ForegroundColor Yellow
         Write-Host ''
         Write-Host $Separator -ForegroundColor Cyan
         Write-Host ''

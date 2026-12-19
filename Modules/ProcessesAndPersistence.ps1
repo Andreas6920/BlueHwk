@@ -41,9 +41,17 @@ $PersistenceResultGroups = @{
             Parameters = @{Group = 'StartupItems'; SkipVirusTotalLookup = -not $UseVirusTotal}
             ResultGroups = @($PersistenceResultGroups.StartupItems); LogFolder = 'Persistence'
         }
-        [pscustomobject]@{Key = '7'; Title = 'Defender exclusions and status'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{
+            Key = '7'; Title = 'Defender exclusions and status'; Type = 'Script'; Status = 'Ready'
+            Path = 'Scripts/Get-DefenderOverview.ps1'; Function = 'Get-DefenderOverview'
+            LogFolder = 'Defender'
+            ResultGroups = @(
+                [pscustomobject]@{Property = 'Status'; Title = 'Defender status'; LogName = 'Defender_status'; View = 'List'}
+                [pscustomobject]@{Property = 'Exclusions'; Title = 'Visible Defender exclusions'; LogName = 'Defender_exclusions'}
+            )
+        }
         [pscustomobject]@{Key = '10'; Title = 'Process Explorer'; Type = 'Script'; Section = 'Tools'; Status = 'Ready'; Path = 'Scripts/Start-ProcessExplorer.ps1'; Function = 'Start-ProcessExplorer'; NoLog = $true}
-        [pscustomobject]@{Key = '11'; Title = 'Autoruns'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '11'; Title = 'Autoruns'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-Autoruns.ps1'; Function = 'Start-Autoruns'; NoLog = $true}
         [pscustomobject]@{Key = '12'; Title = 'HollowsHunter'; Type = 'Script'; Status = 'Planned'}
         [pscustomobject]@{Key = '13'; Title = 'VirusTotal file lookup'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/VirusTotal.ps1'; Function = 'Start-VirusTotalLookup'; Prompt = 'VirusTotal'; LogFolder = 'File'}
     )
