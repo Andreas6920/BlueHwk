@@ -3,8 +3,13 @@ function Get-StartUpItems {
     param(
         [switch]$SkipVirusTotalLookup,
         [switch]$IncludeAdditionalPersistence,
-        [string]$ApiKey
+        [string]$ApiKey,
+        [ValidateSet('StartupItems', 'ScheduledTasks', 'AutomaticServices')]
+        [string]$Group
     )
+
+    if ($Group -eq 'ScheduledTasks') {return [pscustomobject]@{ScheduledTasks = @(Get-BlueHwkStartupTasks)}}
+    if ($Group -eq 'AutomaticServices') {return [pscustomobject]@{AutomaticServices = @(Get-BlueHwkAutomaticServices)}}
 
     # Confirm that the shared VirusTotal function is available when enrichment is enabled.
     $VirusTotalCommand = Get-Command Start-VirusTotalLookup -CommandType Function -ErrorAction SilentlyContinue
@@ -135,8 +140,17 @@ function Get-StartUpItems {
         }
     }
 
+    if ($Group -eq 'StartupItems') {return [pscustomobject]@{StartupItems = @($StartupResults)}}
     if (-not $IncludeAdditionalPersistence) {return $StartupResults}
 
+    return [pscustomobject]@{
+        StartupItems = @($StartupResults)
+        ScheduledTasks = @(Get-BlueHwkStartupTasks)
+        AutomaticServices = @(Get-BlueHwkAutomaticServices)
+    }
+}
+
+function Get-BlueHwkStartupTasks {
     # Collect enabled scheduled tasks that have a logon or system-start trigger, without querying task actions online.
     $ScheduledTaskResults = @()
     try {
@@ -171,7 +185,10 @@ function Get-StartUpItems {
         })
     }
     catch {Write-Warning "Scheduled tasks could not be collected: $($_.Exception.Message)"}
+    return $ScheduledTaskResults
+}
 
+function Get-BlueHwkAutomaticServices {
     # Collect services configured to start automatically; do not start, stop, or modify them.
     $AutomaticServiceResults = @()
     try {
@@ -180,9 +197,5 @@ function Get-StartUpItems {
     }
     catch {Write-Warning "Automatic services could not be collected: $($_.Exception.Message)"}
 
-    return [pscustomobject]@{
-        StartupItems = @($StartupResults)
-        ScheduledTasks = $ScheduledTaskResults
-        AutomaticServices = $AutomaticServiceResults
-    }
+    return $AutomaticServiceResults
 }

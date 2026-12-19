@@ -2,7 +2,7 @@ function Get-AntiVirus {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [ValidateSet('HitmanPro', 'Malwarebytes', 'Emsisoft', 'Stinger')]
+        [ValidateSet('HitmanPro', 'Malwarebytes', 'Emsisoft')]
         [string]$Name
     )
 
@@ -10,16 +10,6 @@ function Get-AntiVirus {
         'HitmanPro' {'https://dl.surfright.nl/HitmanPro_x64.exe'}
         'Malwarebytes' {'https://data-cdn.mbamupdates.com/web/mb5-setup-consumer/MBSetup.exe:MBSetup-3.3.exe'}
         'Emsisoft' {'https://dl.emsisoft.com/EmsisoftEmergencyKit.exe'}
-        'Stinger' {'https://downloadcenter.trellix.com/products/mcafee-avert/Stinger/stinger64.exe'}
-    }
-
-    if ($Name -eq 'Stinger') {
-        Write-Host 'Review the Trellix license before downloading:' -ForegroundColor Cyan
-        Write-Host 'https://www.trellix.com/downloads/free-tools/terms-of-use/?url=https://downloadcenter.trellix.com/products/mcafee-avert/Stinger/stinger64.exe'
-        if ((Read-Host 'Type YES if you accept the terms') -ine 'YES') {
-            Write-Host 'Download cancelled.' -ForegroundColor Yellow
-            return
-        }
     }
 
     $Desktop = [Environment]::GetFolderPath('Desktop')

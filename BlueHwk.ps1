@@ -350,7 +350,7 @@ function Show-BlueHwkMenu {
             continue
         }
 
-        # Main-menu items load modules; module menus can load another module or execute one script.
+        # Both menu levels can open modules or execute scripts.
         switch ($SelectedItem.Type) {
             'Module' {
                 $NavigationResult = Invoke-BlueHwkModule -MenuItem $SelectedItem -ParentLogFolder $LogFolder
@@ -373,21 +373,40 @@ function Show-BlueHwkMenu {
     }
 }
 
-# Keep the first screen in the small entry script; each selected menu item has its own lazily loaded module.
+# Quick Triage opens modules; the other sections dispatch scripts directly.
 $MainMenu = [pscustomobject]@{
     Title = 'Main menu'
     Banner = $BlueHwkLogo
     Items = @(
-        [pscustomobject]@{Key = '1'; Title = 'Network analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/NetworkAnalyzer.ps1'}
-        [pscustomobject]@{Key = '2'; Title = 'Process analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/ProcessAnalyzer.ps1'}
-        [pscustomobject]@{Key = '3'; Title = 'Persistence analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/PersistenceAnalyzer.ps1'}
-        [pscustomobject]@{Key = '4'; Title = 'Command analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/CommandAnalyzer.ps1'}
-        [pscustomobject]@{Key = '5'; Title = 'Event analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/EventAnalyzer.ps1'}
-        [pscustomobject]@{Key = '7'; Title = 'RAM analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/RamAnalyzer.ps1'}
-        [pscustomobject]@{Key = '8'; Title = 'File analyzer'; Type = 'Module'; Section = 'Detection and Analysis'; Path = 'Modules/FileAnalyzer.ps1'}
-        [pscustomobject]@{Key = '10'; Title = "Isolate this device's network connection"; Type = 'Module'; Section = 'Containment, Eradication & Recovery'; Path = 'Modules/Isolate.ps1'}
-        [pscustomobject]@{Key = '11'; Title = 'Eradication'; Type = 'Module'; Section = 'Containment, Eradication & Recovery'; Path = 'Modules/Eradication.ps1'}
-        [pscustomobject]@{Key = '20'; Title = 'Windows hardening'; Type = 'Module'; Section = 'Post-Incident Activity'; Path = 'Modules/WindowsHardening.ps1'}
+        [pscustomobject]@{Key = '1'; Title = 'Processes & Persistence'; Type = 'Module'; Section = 'Quick Triage'; Path = 'Modules/ProcessesAndPersistence.ps1'}
+        [pscustomobject]@{Key = '2'; Title = 'Network Information'; Type = 'Module'; Path = 'Modules/NetworkInformation.ps1'}
+        [pscustomobject]@{Key = '3'; Title = 'Event Log Analysis'; Type = 'Module'; Path = 'Modules/EventLogAnalysis.ps1'}
+        [pscustomobject]@{Key = '4'; Title = 'User & Account Information'; Type = 'Module'; Path = 'Modules/UserAndAccountInformation.ps1'}
+        [pscustomobject]@{Key = '5'; Title = 'System Information'; Type = 'Module'; Path = 'Modules/SystemInformation.ps1'}
+
+        [pscustomobject]@{Key = '10'; Title = 'Hayabusa'; Type = 'Script'; Section = 'Deep Triage'; Status = 'Planned'}
+        [pscustomobject]@{Key = '11'; Title = 'Magnet RESPONSE'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '12'; Title = 'Magnet RESPONSE + RAM'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '13'; Title = 'RAM dump (WinPmem)'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '14'; Title = 'HollowsHunter'; Type = 'Script'; Status = 'Planned'}
+
+        [pscustomobject]@{Key = '20'; Title = 'Isolate device (Internet only)'; Type = 'Script'; Section = 'Isolation'; Status = 'Ready'; Path = 'Scripts/Stop-NetworkConnection.ps1'; Function = 'Stop-NetworkConnection'; Dependencies = @('Scripts/Start-NetworkConnection.ps1'); Parameters = @{All = $true}; NoLog = $true}
+        [pscustomobject]@{Key = '21'; Title = 'Isolate with tunnel - ZeroTier'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '22'; Title = 'Reopen firewall'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkConnection.ps1'; Function = 'Start-NetworkConnection'; Parameters = @{All = $true}; NoLog = $true}
+        [pscustomobject]@{Key = '23'; Title = 'Block an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Stop-NetworkConnection.ps1'; Function = 'Stop-NetworkConnection'; Dependencies = @('Scripts/Start-NetworkConnection.ps1'); Prompt = 'NetworkIPAddress'; NoLog = $true}
+        [pscustomobject]@{Key = '24'; Title = 'Unblock an IP'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Start-NetworkConnection.ps1'; Function = 'Start-NetworkConnection'; Prompt = 'NetworkIPAddress'; NoLog = $true}
+
+        [pscustomobject]@{Key = '30'; Title = 'Sophos HitmanPro'; Type = 'Script'; Section = 'Eradication'; Status = 'Ready'; Path = 'Scripts/Get-AntiVirus.ps1'; Function = 'Get-AntiVirus'; Parameters = @{Name = 'HitmanPro'}; NoLog = $true}
+        [pscustomobject]@{Key = '31'; Title = 'Malwarebytes'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-AntiVirus.ps1'; Function = 'Get-AntiVirus'; Parameters = @{Name = 'Malwarebytes'}; NoLog = $true}
+        [pscustomobject]@{Key = '32'; Title = 'Emsisoft Emergency Kit'; Type = 'Script'; Status = 'Ready'; Path = 'Scripts/Get-AntiVirus.ps1'; Function = 'Get-AntiVirus'; Parameters = @{Name = 'Emsisoft'}; NoLog = $true}
+        [pscustomobject]@{Key = '33'; Title = 'ESET Online Scanner'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '34'; Title = 'Microsoft Safety Scanner'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '35'; Title = 'Tron'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '36'; Title = 'Microsoft Defender full scan'; Type = 'Script'; Status = 'Planned'}
+        [pscustomobject]@{Key = '37'; Title = 'Microsoft Defender offline scan'; Type = 'Script'; Status = 'Planned'}
+
+        [pscustomobject]@{Key = '40'; Title = 'Event logging enhancement'; Type = 'Script'; Section = 'Hardening'; Status = 'Planned'}
+        [pscustomobject]@{Key = '41'; Title = 'Install Sysmon'; Type = 'Script'; Status = 'Planned'}
     )
 }
 
